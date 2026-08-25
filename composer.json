@@ -1,0 +1,41 @@
+{
+    "name": "maxhandmade/mhm-order-finder",
+    "description": "Find a WooCommerce order without its order number.",
+    "type": "wordpress-plugin",
+    "license": "GPL-2.0-or-later",
+    "require": {
+        "php": ">=8.2"
+    },
+    "require-dev": {
+        "dealerdirect/phpcodesniffer-composer-installer": "^1.1",
+        "phpunit/phpunit": "^9.6",
+        "yoast/phpunit-polyfills": "^2.0",
+        "wp-coding-standards/wpcs": "^3.2",
+        "phpcompatibility/phpcompatibility-wp": "*",
+        "phpstan/phpstan": "^2.0",
+        "szepeviktor/phpstan-wordpress": "^2.0",
+        "php-stubs/wordpress-stubs": "^6.7",
+        "php-stubs/woocommerce-stubs": "^10.4"
+    },
+    "config": {
+        "allow-plugins": {
+            "dealerdirect/phpcodesniffer-composer-installer": true
+        }
+    },
+    "scripts": {
+        "test": "@php ./vendor/bin/phpunit -c phpunit.xml",
+        "phpcs": "@php ./vendor/bin/phpcs --standard=phpcs.xml",
+        "phpcbf": "@php ./vendor/bin/phpcbf --standard=phpcs.xml",
+        "phpstan": "@php ./vendor/bin/phpstan analyse --memory-limit=1G",
+        "phpstan:0": "@php ./vendor/bin/phpstan analyse --level=0 --configuration=phpstan-level0.neon --memory-limit=1G",
+        "gates": [
+            "@phpcs",
+            "@phpstan:0",
+            "@phpstan",
+            "@test"
+        ]
+    },
+    "scripts-descriptions": {
+        "gates": "Every gate, in the order CI runs them. Local and CI call the SAME script - a second command line written by hand in the workflow is what produces local-green/CI-red divergence."
+    }
+}

@@ -1,0 +1,26 @@
+# Full analysis, level 5, with a baseline.
+#
+# The baseline is a QUEUE, not an accept-list. It exists so existing debt can be
+# frozen while new code stays clean - not so findings can be filed away. A
+# baseline that grows without a reason written down is itself a finding.
+#
+# Right now it is EMPTY, and that is the point: this project starts with zero
+# debt. Every entry added later must be justified, because a baseline seeded on
+# day one is indistinguishable from a suppressed gate.
+includes:
+    - vendor/szepeviktor/phpstan-wordpress/extension.neon
+    - phpstan-baseline.neon
+
+parameters:
+    level: 5
+    parallel:
+        maximumNumberOfProcesses: 2
+    paths:
+        - src
+        - mhm-order-finder.php
+        - uninstall.php
+    bootstrapFiles:
+        - vendor/php-stubs/woocommerce-stubs/woocommerce-stubs.php
+    excludePaths:
+        - src/**/node_modules/*
+    treatPhpDocTypesAsCertain: false

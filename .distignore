@@ -1,0 +1,18 @@
+# Everything here is development scaffolding and never ships in the ZIP.
+.git
+.github
+.gitignore
+.distignore
+bin
+tests
+composer.json
+composer.lock
+phpcs.xml
+phpunit.xml
+phpstan.neon
+phpstan-baseline.neon
+phpstan-level0.neon
+vendor
+node_modules
+.phpunit.result.cache
+README.md

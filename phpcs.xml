@@ -1,0 +1,96 @@
+<?xml version="1.0"?>
+<ruleset name="MHM Order Finder Standards">
+	<description>WordPress Coding Standards for MHM Order Finder.</description>
+
+	<!--
+	This ruleset is deliberately STRICTER than the one in mhm-rentiva.
+
+	Rentiva's ruleset carries ~30 suppressions, and almost all of them exist to
+	protect a public API contract that shipped in v4.x - renaming a method or a
+	hook there would break every widget, theme override and integration already
+	in the wild. Order Finder has no such debt: nothing has shipped, so nothing
+	needs protecting. Inheriting those suppressions would import a backwards
+	compatibility burden this plugin has not earned and cannot yet owe.
+
+	Only genuine noise sniffs are excluded below, and each one says why.
+	-->
+
+	<!-- Scan scope: the distributable surface. -->
+	<file>mhm-order-finder.php</file>
+	<file>uninstall.php</file>
+	<file>src</file>
+
+	<exclude-pattern>*/vendor/*</exclude-pattern>
+	<exclude-pattern>*/node_modules/*</exclude-pattern>
+	<exclude-pattern>*/build/*</exclude-pattern>
+	<exclude-pattern>*.js</exclude-pattern>
+	<exclude-pattern>*.css</exclude-pattern>
+
+	<arg name="colors"/>
+	<arg value="sp"/>
+	<config name="ignore_warnings_on_exit" value="1"/>
+
+	<!--
+	Minimum supported versions. PROVISIONAL - Phase 0A Task 3 decides the real
+	matrix, and when it does these two values, the plugin header, composer.json,
+	the CI matrix and readme.txt must all be changed together.
+	-->
+	<config name="minimum_wp_version" value="6.7"/>
+	<config name="testVersion" value="8.2-"/>
+
+	<!-- Security and database rules are never excluded. -->
+	<rule ref="WordPress.Security"/>
+	<rule ref="WordPress.DB"/>
+	<rule ref="PHPCompatibilityWP"/>
+
+	<rule ref="Generic.PHP.RequireStrictTypes"/>
+
+	<rule ref="WordPress">
+		<!--
+		Commenting volume sniffs. Excluded because they demand a docblock on
+		every symbol regardless of whether it adds anything; the code is
+		documented where the reasoning is not obvious.
+		-->
+		<exclude name="Squiz.Commenting"/>
+		<exclude name="PEAR.Commenting"/>
+		<exclude name="Generic.Commenting.DocComment.MissingShort"/>
+
+		<!--
+		Class-per-file naming. The PSR-4 layout under src/ already enforces the
+		class-to-filename relationship; this sniff wants WordPress-style
+		class-foo.php names, which would contradict it.
+		-->
+		<exclude name="WordPress.Files.FileName"/>
+
+		<!--
+		Short array syntax is used throughout. This is a style choice, applied
+		consistently, not a debt.
+		-->
+		<exclude name="Universal.Arrays.DisallowShortArraySyntax"/>
+	</rule>
+
+	<!--
+	Text domain lock. A mismatched domain is invisible at runtime - the string
+	simply never translates - and no other gate catches it.
+	-->
+	<rule ref="WordPress.WP.I18n">
+		<properties>
+			<property name="text_domain" type="array">
+				<element value="mhm-order-finder"/>
+			</property>
+		</properties>
+	</rule>
+
+	<!--
+	Prefix lock. WordPress.org rejects plugins whose globals can collide.
+	-->
+	<rule ref="WordPress.NamingConventions.PrefixAllGlobals">
+		<properties>
+			<property name="prefixes" type="array">
+				<element value="mhm_order_finder"/>
+				<element value="MHM_ORDER_FINDER"/>
+				<element value="MHM\OrderFinder"/>
+			</property>
+		</properties>
+	</rule>
+</ruleset>

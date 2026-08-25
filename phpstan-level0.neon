@@ -1,0 +1,22 @@
+# Level 0, NO baseline - the class of error that is never allowed to be owed.
+#
+# The split is deliberate and copied from mhm-rentiva: full analysis (phpstan.neon)
+# may carry frozen debt, level 0 may not. Undefined functions, wrong argument
+# counts and unknown classes are always bugs, so there is no legitimate reason to
+# baseline one. If this gate goes red, the code is wrong - not the threshold.
+includes:
+    - vendor/szepeviktor/phpstan-wordpress/extension.neon
+
+parameters:
+    level: 0
+    parallel:
+        maximumNumberOfProcesses: 2
+    paths:
+        - src
+        - mhm-order-finder.php
+        - uninstall.php
+    bootstrapFiles:
+        - vendor/php-stubs/woocommerce-stubs/woocommerce-stubs.php
+    excludePaths:
+        - src/**/node_modules/*
+    treatPhpDocTypesAsCertain: false

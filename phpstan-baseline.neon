@@ -1,0 +1,11 @@
+# Intentionally empty.
+#
+# This project starts with zero PHPStan debt. Every entry that appears here
+# later must carry a reason - a baseline that fills up silently is a gate that
+# has been switched off one line at a time.
+#
+# `--generate-baseline` REWRITES this file and drops any comment inside the
+# parameters block, so a reason recorded there will not survive. Put the
+# reasoning at the code site instead, and note the entry in the header above.
+parameters:
+    ignoreErrors: []
