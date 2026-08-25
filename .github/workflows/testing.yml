@@ -70,28 +70,48 @@ jobs:
       - run: composer run phpstan
 
   phpunit:
-    name: phpunit (PHP ${{ matrix.php }}, WC ${{ matrix.woocommerce }})
+    name: phpunit (PHP ${{ matrix.php }}, WC ${{ matrix.woocommerce }}, ${{ matrix.db_image }})
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
-        # Full cross product, deliberately. The two corners that matter most are
-        # the all-minimum one (8.2 + 10.8) and the all-current one (8.4 + 11.0.1);
-        # 8.3 is in because it is the single most common PHP version in the wild
-        # (24.85% of installs, measured 2026-08-25). Skipping combinations would
-        # leave the gate blind exactly where support is claimed.
-        php: ['8.2', '8.3', '8.4']
-        woocommerce: ['10.8.0', '11.0.1']
+        # Written out in full rather than as a cross product. The MySQL leg is a
+        # single combination, not another dimension, and `include` against a
+        # cross product has surprising merge rules - an explicit list says
+        # exactly which seven jobs run and nothing has to be inferred.
+        #
+        # PHP: the all-minimum corner (8.2) and the all-current one (8.4) both
+        # matter; 8.3 is in because it is the single most common PHP version in
+        # the wild (24.85% of installs, measured 2026-08-25).
+        #
+        # WooCommerce: 10.8.0 is the declared minimum. A backwards-compatibility
+        # claim that is only written down and never executed is not a claim.
+        #
+        # MariaDB 10.11 matches the local stack, which is the floor we support
+        # (10.6 lost community support on 2026-07-06). The single MySQL 8.0 leg
+        # is an EARLY WARNING, not coverage: about 40% of WordPress installs run
+        # MySQL, and expressions MariaDB accepts can return false on MySQL
+        # without raising an error. Finding that in Phase 1 is cheap; finding it
+        # during the Phase 0A performance work is not. Full engine comparison
+        # belongs to Task 10, where the query strategy is actually decided.
+        include:
+          - { php: '8.2', woocommerce: '10.8.0', db_image: 'mariadb:10.11', db_ping: 'mariadb-admin' }
+          - { php: '8.2', woocommerce: '11.0.1', db_image: 'mariadb:10.11', db_ping: 'mariadb-admin' }
+          - { php: '8.3', woocommerce: '10.8.0', db_image: 'mariadb:10.11', db_ping: 'mariadb-admin' }
+          - { php: '8.3', woocommerce: '11.0.1', db_image: 'mariadb:10.11', db_ping: 'mariadb-admin' }
+          - { php: '8.4', woocommerce: '10.8.0', db_image: 'mariadb:10.11', db_ping: 'mariadb-admin' }
+          - { php: '8.4', woocommerce: '11.0.1', db_image: 'mariadb:10.11', db_ping: 'mariadb-admin' }
+          - { php: '8.2', woocommerce: '11.0.1', db_image: 'mysql:8.0',     db_ping: 'mysqladmin' }
 
     services:
-      mysql:
-        image: mariadb:10.6
+      db:
+        image: ${{ matrix.db_image }}
         env:
           MYSQL_ROOT_PASSWORD: root
         ports:
           - 3306:3306
         options: >-
-          --health-cmd="mariadb-admin ping -h localhost -uroot -proot"
+          --health-cmd="${{ matrix.db_ping }} ping -h localhost -uroot -proot"
           --health-interval=5s
           --health-timeout=3s
           --health-retries=20
@@ -160,8 +180,21 @@ jobs:
           mkdir -p /tmp/wordpress/wp-content/plugins/mhm-order-finder
           cp -r "$GITHUB_WORKSPACE"/. /tmp/wordpress/wp-content/plugins/mhm-order-finder/
 
+      # The engine is part of what this leg measures, so assert the container that
+      # actually started is the one the matrix asked for. A silently substituted
+      # engine would keep the leg green while measuring the wrong thing - the
+      # same failure mode the WooCommerce version check above guards against.
+      - name: Verify the database engine that started
+        run: |
+          got=$(mysql -h 127.0.0.1 -P 3306 -uroot -proot -N -B -e "SELECT VERSION();")
+          echo "requested=${{ matrix.db_image }} got=$got"
+          case "${{ matrix.db_image }}" in
+            mariadb:*) echo "$got" | grep -qi mariadb ;;
+            mysql:*)   echo "$got" | grep -qiv mariadb ;;
+          esac
+
       - name: Announce what this gate checks
-        run: echo "Gate:phpunit - scaffold contracts on PHP ${{ matrix.php }} + WooCommerce ${{ matrix.woocommerce }} (HPOS declaration, dependency check, version parity, no premature REST routes)."
+        run: echo "Gate:phpunit - scaffold contracts on PHP ${{ matrix.php }} + WooCommerce ${{ matrix.woocommerce }} + ${{ matrix.db_image }} (HPOS declaration, dependency check, version parity, no premature REST routes)."
 
       - name: Run the suite
         working-directory: /tmp/wordpress/wp-content/plugins/mhm-order-finder
