@@ -103,8 +103,25 @@ jobs:
       - name: Install dependencies
         run: composer install --no-interaction --no-progress --prefer-dist
 
+      # install-wp-tests.sh fetches the test library over SVN. Dockerfile.cli
+      # installs subversion, so this works locally; the GitHub runner does not
+      # ship it. Measured 2026-08-25: without this the script printed
+      # "svn: command not found", the step still exited 0, and PHPUnit failed
+      # two steps later with a missing functions.php - a silent failure wearing
+      # a green tick.
+      - name: Install subversion
+        run: sudo apt-get update && sudo apt-get install -y subversion
+
       - name: Install the WordPress test suite
         run: bash bin/install-wp-tests.sh wordpress_test root root 127.0.0.1:3306 latest
+
+      # The step above can print errors and still exit 0. Assert the artefact it
+      # was supposed to produce actually exists, rather than trusting its code.
+      - name: Verify the test library really landed
+        run: |
+          test -f /tmp/wordpress-tests-lib/includes/functions.php
+          test -f /tmp/wordpress-tests-lib/includes/bootstrap.php
+          echo "Test library present at /tmp/wordpress-tests-lib."
 
       # WooCommerce is pinned, not "latest". A moving dependency turns an
       # unrelated red run into an archaeology exercise; Phase 0A Task 3 decides
@@ -116,8 +133,10 @@ jobs:
           unzip -q /tmp/woocommerce.zip -d /tmp/wordpress/wp-content/plugins
           test -f /tmp/wordpress/wp-content/plugins/woocommerce/woocommerce.php
 
-      # The suite loads WooCommerce from four levels up (wp-content/plugins/),
-      # so the plugin has to sit beside it rather than in the checkout directory.
+      # tests/bootstrap.php loads WooCommerce as a SIBLING of the plugin, and
+      # WooCommerce itself only registers HPOS compatibility for plugins it can
+      # resolve under WP_PLUGIN_DIR. Both require the plugin to live here rather
+      # than in the checkout directory.
       - name: Place the plugin beside WooCommerce
         run: |
           mkdir -p /tmp/wordpress/wp-content/plugins/mhm-order-finder
