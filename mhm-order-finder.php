@@ -4,9 +4,9 @@
  * Plugin URI:        https://github.com/MaxHandMade/mhm-order-finder
  * Description:       Find a WooCommerce order without its order number - by billing phone, e-mail or company name.
  * Version:           0.0.1
- * Requires at least: 6.7
+ * Requires at least: 6.9
  * Requires PHP:      8.2
- * WC requires at least: 9.0
+ * WC requires at least: 10.8
  * Author:            MaxHandMade
  * License:           GPL-2.0-or-later
  * License URI:       https://www.gnu.org/licenses/gpl-2.0.html
@@ -31,10 +31,19 @@ declare(strict_types=1);
  * exit report is approved, so there are deliberately NO service classes,
  * NO REST routes and NO search logic here yet. Those land in Phase 1.
  *
- * The three version bounds in the header above are PROVISIONAL. The real
- * support matrix is a required output of Phase 0A Task 3 and must be made
- * identical across this header, composer.json, the CI matrix and readme.txt
- * before Phase 1 production coding begins (PRD section 5).
+ * The version bounds above are DECIDED, not provisional - Phase 0A Task 3,
+ * recorded in docs/faz-0a/02-version-matrix.md of the -dev repository.
+ *
+ *   WP 6.9   derived: WooCommerce itself refuses to run below it, so there is
+ *            nothing for this plugin to do on an older WordPress.
+ *   WC 10.8  derived: the oldest release carrying the same WP 6.9 gate as the
+ *            current one, and CI runs against it rather than just claiming it.
+ *   PHP 8.2  a product decision, not a derivation. WooCommerce and WordPress
+ *            both RECOMMEND 8.3, but both REQUIRE only 7.4 - and 8.2 covers
+ *            60.7% of WordPress installs against 35.9% for 8.3. Raising a
+ *            minimum later is routine; lowering one does not win users back.
+ *            Revisit at the Lite 1.0 release: 8.2 security support ends
+ *            2026-12-31.
  * ===========================================================================
  */
 

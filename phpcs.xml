@@ -31,11 +31,14 @@
 	<config name="ignore_warnings_on_exit" value="1"/>
 
 	<!--
-	Minimum supported versions. PROVISIONAL - Phase 0A Task 3 decides the real
-	matrix, and when it does these two values, the plugin header, composer.json,
-	the CI matrix and readme.txt must all be changed together.
+	Minimum supported versions - DECIDED by Phase 0A Task 3
+	(docs/faz-0a/02-version-matrix.md in the -dev repository).
+
+	These two values are part of a five-surface contract: this file, the plugin
+	header, composer.json, the CI matrix and readme.txt. Changing one alone
+	makes the sniffs disagree with what the plugin actually claims to support.
 	-->
-	<config name="minimum_wp_version" value="6.7"/>
+	<config name="minimum_wp_version" value="6.9"/>
 	<config name="testVersion" value="8.2-"/>
 
 	<!-- Security and database rules are never excluded. -->

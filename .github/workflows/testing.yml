@@ -70,12 +70,18 @@ jobs:
       - run: composer run phpstan
 
   phpunit:
-    name: phpunit (PHP ${{ matrix.php }})
+    name: phpunit (PHP ${{ matrix.php }}, WC ${{ matrix.woocommerce }})
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
-        php: ['8.2', '8.3']
+        # Full cross product, deliberately. The two corners that matter most are
+        # the all-minimum one (8.2 + 10.8) and the all-current one (8.4 + 11.0.1);
+        # 8.3 is in because it is the single most common PHP version in the wild
+        # (24.85% of installs, measured 2026-08-25). Skipping combinations would
+        # leave the gate blind exactly where support is claimed.
+        php: ['8.2', '8.3', '8.4']
+        woocommerce: ['10.8.0', '11.0.1']
 
     services:
       mysql:
@@ -123,15 +129,27 @@ jobs:
           test -f /tmp/wordpress-tests-lib/includes/bootstrap.php
           echo "Test library present at /tmp/wordpress-tests-lib."
 
-      # WooCommerce is pinned, not "latest". A moving dependency turns an
-      # unrelated red run into an archaeology exercise; Phase 0A Task 3 decides
-      # the supported range and this pin moves with that decision.
-      - name: Install WooCommerce next to the plugin
+      # WooCommerce versions are pinned, never "latest". A moving dependency turns
+      # an unrelated red run into an archaeology exercise.
+      #
+      # 10.8.0 is the declared minimum (plugin header: WC requires at least 10.8).
+      # It is in the matrix because a backwards-compatibility claim that is only
+      # written down and never executed is not a claim.
+      - name: Install WooCommerce ${{ matrix.woocommerce }} next to the plugin
         run: |
           mkdir -p /tmp/wordpress/wp-content/plugins
-          curl -sSL -o /tmp/woocommerce.zip https://downloads.wordpress.org/plugin/woocommerce.11.0.1.zip
+          curl -sSL -o /tmp/woocommerce.zip             https://downloads.wordpress.org/plugin/woocommerce.${{ matrix.woocommerce }}.zip
           unzip -q /tmp/woocommerce.zip -d /tmp/wordpress/wp-content/plugins
           test -f /tmp/wordpress/wp-content/plugins/woocommerce/woocommerce.php
+
+      # Assert the version that actually landed is the one the matrix asked for.
+      # A silently wrong version would make the whole leg measure the wrong thing
+      # while staying green.
+      - name: Verify the WooCommerce version that landed
+        run: |
+          got=$(grep -m1 "^ \* Version:" /tmp/wordpress/wp-content/plugins/woocommerce/woocommerce.php | awk '{print $3}')
+          echo "requested=${{ matrix.woocommerce }} got=$got"
+          test "$got" = "${{ matrix.woocommerce }}"
 
       # tests/bootstrap.php loads WooCommerce as a SIBLING of the plugin, and
       # WooCommerce itself only registers HPOS compatibility for plugins it can
@@ -143,7 +161,7 @@ jobs:
           cp -r "$GITHUB_WORKSPACE"/. /tmp/wordpress/wp-content/plugins/mhm-order-finder/
 
       - name: Announce what this gate checks
-        run: echo "Gate:phpunit - scaffold contracts (HPOS declaration, dependency check, version parity, no premature REST routes)."
+        run: echo "Gate:phpunit - scaffold contracts on PHP ${{ matrix.php }} + WooCommerce ${{ matrix.woocommerce }} (HPOS declaration, dependency check, version parity, no premature REST routes)."
 
       - name: Run the suite
         working-directory: /tmp/wordpress/wp-content/plugins/mhm-order-finder
