@@ -16,3 +16,4 @@ vendor
 node_modules
 .phpunit.result.cache
 README.md
+.claude
