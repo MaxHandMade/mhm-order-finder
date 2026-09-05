@@ -79,7 +79,7 @@ if ( file_exists( $mhmorderfinder_ui_core_register ) ) {
 	require_once $mhmorderfinder_ui_core_register;
 
 	mhmuicore_register(
-		'0.8.1',
+		'0.9.0',
 		MHMORDERFINDER_UI_CORE_DIR . '/bootstrap.php'
 	);
 }
