@@ -86,12 +86,22 @@
 
 	<!--
 	Prefix lock. WordPress.org rejects plugins whose globals can collide.
+
+	SINGLE TOKEN, NO INTERNAL SEPARATOR. The directory's tool splits a prefix at
+	the first underscore OR dash and measures what is left: "mhm_order_finder_x"
+	becomes "mhm", three letters, "too short". A sibling product carries a real
+	rejection on exactly this ("'mhm' only as prefix is not acceptable"), and
+	answering it costs a migration for every option, meta key and hook already in
+	the wild. Nothing is in the wild yet, so this costs nothing today.
+
+	The plugin SLUG and text domain stay "mhm-order-finder": those must match the
+	directory entry and are not what the tokenizer measures here.
 	-->
 	<rule ref="WordPress.NamingConventions.PrefixAllGlobals">
 		<properties>
 			<property name="prefixes" type="array">
-				<element value="mhm_order_finder"/>
-				<element value="MHM_ORDER_FINDER"/>
+				<element value="mhmorderfinder"/>
+				<element value="MHMORDERFINDER"/>
 				<element value="MHM\OrderFinder"/>
 			</property>
 		</properties>

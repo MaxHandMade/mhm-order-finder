@@ -33,13 +33,13 @@ class ScaffoldContractTest extends WP_UnitTestCase
 	/**
 	 * The dependency check must report the real state, not a constant.
 	 *
-	 * Turns red if: mhm_order_finder_has_woocommerce() is stubbed to return a
+	 * Turns red if: mhmorderfinder_has_woocommerce() is stubbed to return a
 	 * fixed value, or renamed.
 	 */
 	public function test_dependency_check_reports_woocommerce_presence(): void
 	{
 		$this->assertTrue(
-			mhm_order_finder_has_woocommerce(),
+			mhmorderfinder_has_woocommerce(),
 			'The dependency check disagrees with class_exists(): one of the two is lying.'
 		);
 	}
@@ -67,7 +67,7 @@ class ScaffoldContractTest extends WP_UnitTestCase
 			true
 		);
 
-		$basename = plugin_basename(MHM_ORDER_FINDER_PLUGIN_FILE);
+		$basename = plugin_basename(MHMORDERFINDER_PLUGIN_FILE);
 
 		$this->assertContains(
 			$basename,
@@ -86,15 +86,15 @@ class ScaffoldContractTest extends WP_UnitTestCase
 	public function test_version_constant_matches_the_plugin_header(): void
 	{
 		$header = get_file_data(
-			MHM_ORDER_FINDER_PLUGIN_FILE,
+			MHMORDERFINDER_PLUGIN_FILE,
 			array('Version' => 'Version'),
 			'plugin'
 		);
 
 		$this->assertSame(
 			$header['Version'],
-			MHM_ORDER_FINDER_VERSION,
-			'Plugin header version and MHM_ORDER_FINDER_VERSION have drifted apart.'
+			MHMORDERFINDER_VERSION,
+			'Plugin header version and MHMORDERFINDER_VERSION have drifted apart.'
 		);
 	}
 

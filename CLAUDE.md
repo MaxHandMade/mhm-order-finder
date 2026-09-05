@@ -1,6 +1,6 @@
 <!-- mhm:pencere-karti v1 — memory-migrate.py üretir; elle yalnız "Aile" ve "Kapılar" düzenlenir -->
 # mhm-order-finder — pencere kartı
-- Tip: belirsiz (elle düzelt) → orkestratör: yok
+- Tip: WP eklenti (WooCommerce) → orkestratör: wp-conductor
 - Depo sınıfı: iç içe→A · hafıza: ../../.claude/memory
 - Aile: — · altyapı olanlar: rentiva-lisans, mhm-ui-core, wpalemi
 - Kapılar: —

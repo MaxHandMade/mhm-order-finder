@@ -51,9 +51,9 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'MHM_ORDER_FINDER_VERSION', '0.0.1' );
-define( 'MHM_ORDER_FINDER_PLUGIN_FILE', __FILE__ );
-define( 'MHM_ORDER_FINDER_PLUGIN_DIR', plugin_dir_path( __FILE__ ) );
+define( 'MHMORDERFINDER_VERSION', '0.0.1' );
+define( 'MHMORDERFINDER_PLUGIN_FILE', __FILE__ );
+define( 'MHMORDERFINDER_PLUGIN_DIR', plugin_dir_path( __FILE__ ) );
 
 /**
  * Declare compatibility with WooCommerce High-Performance Order Storage.
@@ -70,7 +70,7 @@ add_action(
 
 		\Automattic\WooCommerce\Utilities\FeaturesUtil::declare_compatibility(
 			'custom_order_tables',
-			MHM_ORDER_FINDER_PLUGIN_FILE,
+			MHMORDERFINDER_PLUGIN_FILE,
 			true
 		);
 	}
@@ -84,7 +84,7 @@ add_action(
  *
  * @return bool True when WooCommerce is loaded.
  */
-function mhm_order_finder_has_woocommerce(): bool {
+function mhmorderfinder_has_woocommerce(): bool {
 	return class_exists( 'WooCommerce' );
 }
 
@@ -94,9 +94,9 @@ function mhm_order_finder_has_woocommerce(): bool {
  * Without WooCommerce the plugin must not fatal - it shows a translatable
  * admin notice and stays inert. The PRD lists this as an acceptance criterion.
  */
-function mhm_order_finder_bootstrap(): void {
-	if ( ! mhm_order_finder_has_woocommerce() ) {
-		add_action( 'admin_notices', 'mhm_order_finder_render_missing_woocommerce_notice' );
+function mhmorderfinder_bootstrap(): void {
+	if ( ! mhmorderfinder_has_woocommerce() ) {
+		add_action( 'admin_notices', 'mhmorderfinder_render_missing_woocommerce_notice' );
 
 		return;
 	}
@@ -106,12 +106,12 @@ function mhm_order_finder_bootstrap(): void {
 	 * Phase 0A exit report is approved.
 	 */
 }
-add_action( 'plugins_loaded', 'mhm_order_finder_bootstrap' );
+add_action( 'plugins_loaded', 'mhmorderfinder_bootstrap' );
 
 /**
  * Render the admin notice shown when WooCommerce is missing.
  */
-function mhm_order_finder_render_missing_woocommerce_notice(): void {
+function mhmorderfinder_render_missing_woocommerce_notice(): void {
 	printf(
 		'<div class="notice notice-error"><p>%s</p></div>',
 		esc_html__(
