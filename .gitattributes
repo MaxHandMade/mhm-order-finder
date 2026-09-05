@@ -1,0 +1,26 @@
+# Line endings are LF in the repository AND in the working tree.
+#
+# Why the working tree too, rather than the usual "normalise on commit":
+# WordPress Coding Standards enforces \n, and phpcs reads the file on disk. On
+# Windows, core.autocrlf rewrites files to CRLF whenever git touches them - a
+# `git checkout --` to undo an experiment is enough - and phpcs then fails on
+# files whose committed content is perfectly clean. Measured 2026-09-06:
+# mhm-order-finder.php and src/Seam.php failed the local gate with
+# "End of line character is invalid" while CI, which checks out on Linux, was
+# green on the very same commit. A gate that disagrees with CI about unchanged
+# code teaches people to ignore it.
+#
+# This also removes the noisy "LF will be replaced by CRLF" warning on commit.
+
+* text=auto eol=lf
+
+# Binary assets must never be touched.
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.ico binary
+*.woff binary
+*.woff2 binary
+*.zip binary
+*.mo binary

@@ -1,4 +1,15 @@
-# Everything here is development scaffolding and never ships in the ZIP.
+# What never ships in the release archive.
+#
+# Semantics (bin/build-release.php): patterns are evaluated in file order and
+# the LAST match wins, like .gitignore. A leading "!" re-includes. A leading "/"
+# anchors to the plugin root; a bare name matches any path component.
+#
+# 🔴 ORDER IS LOAD-BEARING BELOW. The bare names in this first block match on
+# any path component, so "README.md" would also drop ui-core's README - and the
+# vendor negations further down would then hand it back. Everything that must
+# stay out of vendor/mhm/ui-core is therefore repeated explicitly AFTER the
+# negations. Moving a line across that boundary silently changes what ships.
+
 .git
 .github
 .gitignore
@@ -12,11 +23,44 @@ phpunit.xml
 phpstan.neon
 phpstan-baseline.neon
 phpstan-level0.neon
-vendor
 node_modules
+build
 .phpunit.result.cache
 README.md
 .claude
 # Pencere kartı (hafıza mimarisi v2) — geliştirme aracı, sevk paketinde işi yok.
 # `.claude` tek başına bunu KAPSAMAZ: kart depo kökünde ayrı bir dosyadır.
 CLAUDE.md
+
+# ─── vendor ──────────────────────────────────────────────────────────────────
+#
+# 🔴 A BARE "vendor" LINE HERE IS A BUG, not a stricter rule. It matches the
+# vendor DIRECTORY, the builder prunes it from the walk, and nothing underneath
+# is ever evaluated - so every negation below becomes a no-op and the archive
+# ships with no ui-core at all. The plugin then fatals on activation, because
+# mhm-order-finder.php requires vendor/mhm/ui-core/register.php. "/vendor/*"
+# matches the CHILDREN instead, leaving the directory itself walkable.
+# This file carried that bare line until 2026-09-06.
+#
+# 🔴 AND ui-core SHIPS WHOLE. Nothing is pruned from inside it for size. The
+# loader arbitrates versions across every plugin on the site and the highest
+# registered copy serves all of them; this plugin registers 0.9.0 while Rentiva
+# registers 0.7.0, so OUR copy is the one that serves Rentiva too. A class
+# deleted here to save bytes is a fatal error in a sibling plugin.
+#
+# Only items with NO RUNTIME PATH come out, and two of them for a reason beyond
+# size: PurityScanner and ProLock carry the vocabulary of a paid tier, and a
+# WordPress.org reviewer greps the free archive for exactly that shape.
+
+/vendor/*
+!/vendor/mhm
+!/vendor/mhm/ui-core
+
+/vendor/mhm/ui-core/src/Cli
+/vendor/mhm/ui-core/src/Seam/PurityScanner.php
+/vendor/mhm/ui-core/src-react/components/ProLock.jsx
+/vendor/mhm/ui-core/assets/react/pro.css
+/vendor/mhm/ui-core/README.md
+/vendor/mhm/ui-core/README-tr.md
+/vendor/mhm/ui-core/assets/README.md
+/vendor/mhm/ui-core/package.json

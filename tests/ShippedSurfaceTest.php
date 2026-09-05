@@ -1,0 +1,365 @@
+<?php
+/**
+ * What the release archive actually contains.
+ *
+ * @package MHM\OrderFinder
+ */
+
+declare(strict_types=1);
+
+namespace MHM\OrderFinder\Tests;
+
+use WP_UnitTestCase;
+use ZipArchive;
+
+/**
+ * Every claim here is measured AGAINST THE ZIP, never against the work tree.
+ *
+ * That distinction is the whole point of this file. The work tree has a full
+ * vendor/ directory, Composer's autoloader, a tests/ folder and every dev
+ * config; the archive has almost none of it. A gate that runs in the work tree
+ * can therefore be green about a plugin that is fatal the moment it is
+ * installed - which is exactly the failure this suite exists to make
+ * impossible.
+ *
+ * The builder runs in-process rather than in a separate python container, so
+ * the thing being measured is the thing this test just produced. See
+ * bin/build-release.php for why the house's python builder was ported.
+ */
+final class ShippedSurfaceTest extends WP_UnitTestCase {
+
+	/**
+	 * Absolute path of the extracted archive.
+	 *
+	 * @var string
+	 */
+	private static $tree = '';
+
+	/**
+	 * Paths inside the archive, relative to the plugin directory.
+	 *
+	 * @var list<string>
+	 */
+	private static $entries = array();
+
+	public static function set_up_before_class(): void {
+		parent::set_up_before_class();
+
+		$root = dirname( __DIR__ );
+		$out  = sys_get_temp_dir() . '/mhmorderfinder-shipped-' . getmypid();
+
+		if ( is_dir( $out ) ) {
+			self::rrmdir( $out );
+		}
+		mkdir( $out, 0777, true );
+
+		$zip = $out . '/plugin.zip';
+
+		$lines = array();
+		$code  = 0;
+		exec(
+			'php ' . escapeshellarg( $root . '/bin/build-release.php' )
+			. ' --output ' . escapeshellarg( $zip ) . ' 2>&1',
+			$lines,
+			$code
+		);
+
+		if ( 0 !== $code ) {
+			self::fail( "The release builder failed:\n" . implode( "\n", $lines ) );
+		}
+
+		$archive = new ZipArchive();
+		if ( true !== $archive->open( $zip ) ) {
+			self::fail( 'The builder reported success but produced no readable archive.' );
+		}
+
+		for ( $i = 0; $i < $archive->numFiles; $i++ ) {
+			$name = (string) $archive->getNameIndex( $i );
+
+			// Everything is nested under the plugin slug directory, the shape
+			// WordPress expects from an installable archive.
+			if ( str_starts_with( $name, 'mhm-order-finder/' ) ) {
+				self::$entries[] = substr( $name, strlen( 'mhm-order-finder/' ) );
+			}
+		}
+
+		$archive->extractTo( $out . '/tree' );
+		$archive->close();
+
+		self::$tree = $out . '/tree/mhm-order-finder';
+	}
+
+	public static function tear_down_after_class(): void {
+		if ( '' !== self::$tree ) {
+			self::rrmdir( dirname( dirname( self::$tree ) ) );
+		}
+		self::$tree    = '';
+		self::$entries = array();
+
+		parent::tear_down_after_class();
+	}
+
+	/**
+	 * Positive control: the archive is not empty and is nested correctly.
+	 *
+	 * Without this, every "X is absent" assertion below would pass on an empty
+	 * archive - the loudest possible vacuous green.
+	 *
+	 * Turns red if: the builder writes a flat archive, or stages nothing.
+	 */
+	public function test_the_archive_is_populated_and_nested_under_the_slug(): void {
+		self::assertNotEmpty( self::$entries, 'The archive contains nothing under mhm-order-finder/.' );
+		self::assertDirectoryExists( self::$tree );
+		self::assertFileExists( self::$tree . '/mhm-order-finder.php' );
+	}
+
+	/**
+	 * ui-core ships WHOLE. Nothing is pruned from vendor/.
+	 *
+	 * The loader arbitrates versions across every plugin on the site and the
+	 * highest registered copy serves all of them. This plugin registers 0.9.0
+	 * and Rentiva registers 0.7.0, so OUR copy wins - and a class we deleted to
+	 * save bytes would be fatal in a sibling plugin that still calls it.
+	 *
+	 * Turns red if: .distignore starts pruning inside vendor/mhm/ui-core, or
+	 * the bare "vendor" line comes back and drops the package entirely.
+	 */
+	public function test_the_ui_core_package_ships_whole(): void {
+		$required = array(
+			'vendor/mhm/ui-core/register.php',
+			'vendor/mhm/ui-core/bootstrap.php',
+			'vendor/mhm/ui-core/src/Seam/SlotRegistry.php',
+			'vendor/mhm/ui-core/src/Seam/Capabilities.php',
+		);
+
+		foreach ( $required as $path ) {
+			self::assertContains( $path, self::$entries, $path . ' is missing from the archive.' );
+		}
+
+		// The layout engine this plugin never calls ships anyway: a sibling
+		// plugin served by our copy may well call it.
+		self::assertNotEmpty(
+			array_filter(
+				self::$entries,
+				static fn( string $e ): bool => str_starts_with( $e, 'vendor/mhm/ui-core/src/Layout/' )
+			),
+			'src/Layout/ was pruned; a sibling plugin served by our copy would fatal.'
+		);
+	}
+
+	/**
+	 * The five items with no runtime path are the only things removed.
+	 *
+	 * PurityScanner and ProLock matter beyond size: both carry the vocabulary
+	 * of a paid tier, and a WordPress.org reviewer greps the free archive for
+	 * exactly that shape.
+	 *
+	 * Turns red if: any negation line is dropped from .distignore.
+	 */
+	public function test_the_items_with_no_runtime_path_are_absent(): void {
+		$forbidden = array(
+			'vendor/mhm/ui-core/src/Seam/PurityScanner.php',
+			'vendor/mhm/ui-core/src-react/components/ProLock.jsx',
+			'vendor/mhm/ui-core/assets/react/pro.css',
+			'vendor/mhm/ui-core/README.md',
+			'vendor/mhm/ui-core/README-tr.md',
+			'vendor/mhm/ui-core/assets/README.md',
+			'vendor/mhm/ui-core/package.json',
+		);
+
+		foreach ( $forbidden as $path ) {
+			self::assertNotContains( $path, self::$entries, $path . ' must not ship.' );
+		}
+
+		self::assertSame(
+			array(),
+			array_values(
+				array_filter(
+					self::$entries,
+					static fn( string $e ): bool => str_starts_with( $e, 'vendor/mhm/ui-core/src/Cli/' )
+				)
+			),
+			'The WP-CLI commands have no runtime path in a shipped plugin.'
+		);
+	}
+
+	/**
+	 * No development scaffolding ships.
+	 *
+	 * Turns red if: .distignore loses a line. A tests/ directory in a released
+	 * archive is a WordPress.org review finding on its own.
+	 */
+	public function test_no_development_scaffolding_ships(): void {
+		$forbidden_prefixes = array( 'tests/', 'bin/', '.github/', 'build/', '.claude/' );
+
+		foreach ( $forbidden_prefixes as $prefix ) {
+			self::assertSame(
+				array(),
+				array_values(
+					array_filter(
+						self::$entries,
+						static fn( string $e ): bool => str_starts_with( $e, $prefix )
+					)
+				),
+				$prefix . ' must not ship.'
+			);
+		}
+
+		$forbidden_files = array(
+			'composer.json',
+			'composer.lock',
+			'phpcs.xml',
+			'phpunit.xml',
+			'phpstan.neon',
+			'phpstan-baseline.neon',
+			'phpstan-level0.neon',
+			'.distignore',
+			'.gitignore',
+			'CLAUDE.md',
+			'README.md',
+		);
+
+		foreach ( $forbidden_files as $file ) {
+			self::assertNotContains( $file, self::$entries, $file . ' must not ship.' );
+		}
+	}
+
+	/**
+	 * The plugin's own classes ship, and Composer's autoloader does not.
+	 *
+	 * This is the obligation Task 3 handed to Task 4. src/ is reachable only
+	 * through the plugin's own lazy autoloader, because vendor/autoload.php and
+	 * vendor/composer/ are not in the archive. The work tree cannot prove this:
+	 * there, Composer's autoloader is still present and would mask the failure.
+	 *
+	 * Turns red if: an autoload section is added to composer.json and relied
+	 * on, or .distignore starts shipping vendor/composer/.
+	 */
+	public function test_the_plugin_classes_ship_without_composers_autoloader(): void {
+		self::assertContains( 'src/Seam.php', self::$entries );
+
+		self::assertNotContains( 'vendor/autoload.php', self::$entries );
+		self::assertSame(
+			array(),
+			array_values(
+				array_filter(
+					self::$entries,
+					static fn( string $e ): bool => str_starts_with( $e, 'vendor/composer/' )
+				)
+			),
+			'Composer runtime shipped; the autoload decision would be silently reversible.'
+		);
+	}
+
+	/**
+	 * The archive's own autoloader resolves the class, in the archive.
+	 *
+	 * Existence is not behaviour: the two assertions above prove src/Seam.php
+	 * is present and Composer's autoloader is not, but neither proves the
+	 * plugin can actually LOAD the class once installed. This boots the shipped
+	 * plugin file in a separate PHP process, rooted in the extracted archive,
+	 * with the handful of WordPress functions it touches stubbed - then fires
+	 * plugins_loaded the way WordPress does and asks what resolved.
+	 *
+	 * 🔴 THE STUB MUST HONOUR HOOK ORDER, and the first version of it did not.
+	 * With add_action() as an empty stub the probe failed, and the failure
+	 * looked like a product bug: SlotRegistry not found. It was not. ui-core's
+	 * register.php puts mhmuicore_boot() on plugins_loaded priority 0 - the
+	 * SAME priority this plugin declares its slots at - so what actually orders
+	 * them is registration order, and the plugin file requires register.php
+	 * before adding its own action. A stub that drops hooks erases exactly the
+	 * mechanism under test. Firing them in order measures it instead.
+	 *
+	 * Turns red if: the lazy autoloader is removed, its prefix drifts from the
+	 * namespace, src/ stops shipping, or the declaration is registered BEFORE
+	 * register.php is required (which would run it ahead of ui-core's boot and
+	 * fatal on the missing SlotRegistry).
+	 */
+	public function test_the_shipped_tree_can_load_its_own_class(): void {
+		$harness = <<<'PHP'
+<?php
+define( 'ABSPATH', __DIR__ );
+
+$GLOBALS['hooks'] = array();
+
+function plugin_dir_path( $f ) { return dirname( $f ) . '/'; }
+function plugin_basename( $f ) { return basename( dirname( $f ) ) . '/' . basename( $f ); }
+function add_filter( ...$a ) {}
+function apply_filters( $h, $v, ...$a ) { return $v; }
+function do_action( ...$a ) {}
+function esc_html__( $s, $d = null ) { return $s; }
+function esc_html( $s ) { return $s; }
+function __( $s, $d = null ) { return $s; }
+
+// Records in registration order within a priority, like WordPress.
+function add_action( $hook, $cb, $priority = 10, $args = 1 ) {
+	$GLOBALS['hooks'][ $hook ][ $priority ][] = $cb;
+}
+
+function fire( $hook ) {
+	if ( ! isset( $GLOBALS['hooks'][ $hook ] ) ) {
+		return;
+	}
+	$by_priority = $GLOBALS['hooks'][ $hook ];
+	ksort( $by_priority );
+	foreach ( $by_priority as $callbacks ) {
+		foreach ( $callbacks as $cb ) {
+			$cb();
+		}
+	}
+}
+
+require __DIR__ . '/mhm-order-finder.php';
+
+fire( 'plugins_loaded' );
+
+echo class_exists( 'MHM\OrderFinder\Seam' ) ? 'LOADED' : 'MISSING';
+echo ':' . MHM\OrderFinder\Seam::registry()->hook_name( 'register_search_fields' );
+echo ':' . ( MHM\OrderFinder\Seam::registry()->is_declared( 'register_search_fields' ) ? 'DECLARED' : 'UNDECLARED' );
+PHP;
+
+		$probe = self::$tree . '/zz-load-probe.php';
+		file_put_contents( $probe, $harness );
+
+		$lines = array();
+		$code  = 0;
+		exec( 'php ' . escapeshellarg( $probe ) . ' 2>&1', $lines, $code );
+		unlink( $probe );
+
+		$output = implode( "\n", $lines );
+
+		self::assertSame( 0, $code, "The shipped tree could not boot:\n" . $output );
+		self::assertStringContainsString( 'LOADED', $output );
+		self::assertStringContainsString( 'mhmorderfinder_register_search_fields', $output );
+		self::assertStringContainsString(
+			'DECLARED',
+			$output,
+			'The archive booted but the seam never opened; ui-core did not boot before it.'
+		);
+	}
+
+	/**
+	 * Remove a directory tree.
+	 *
+	 * @param string $dir Path.
+	 * @return void
+	 */
+	private static function rrmdir( string $dir ): void {
+		if ( ! is_dir( $dir ) ) {
+			return;
+		}
+
+		foreach ( array_diff( (array) scandir( $dir ), array( '.', '..' ) ) as $entry ) {
+			$path = $dir . '/' . $entry;
+
+			if ( is_dir( $path ) && ! is_link( $path ) ) {
+				self::rrmdir( $path );
+				continue;
+			}
+
+			unlink( $path );
+		}
+
+		rmdir( $dir );
+	}
+}
