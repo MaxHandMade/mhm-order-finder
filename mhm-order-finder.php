@@ -85,6 +85,47 @@ if ( file_exists( $mhmorderfinder_ui_core_register ) ) {
 }
 
 /**
+ * Autoload this plugin's own classes from src/.
+ *
+ * NOT Composer's autoloader, and that is deliberate. The release archive keeps
+ * only vendor/mhm/ui-core - vendor/autoload.php and vendor/composer/ never
+ * ship. A class reachable only through Composer would therefore be fatal in
+ * the distributed plugin while every gate stayed green, because the gates run
+ * against a working tree that still has a full vendor directory. ui-core's own
+ * bootstrap.php registers a lazy autoloader for exactly this reason.
+ *
+ * @param string $class_name Fully qualified class name.
+ * @return void
+ */
+function mhmorderfinder_autoload( string $class_name ): void {
+	$prefix = 'MHM\\OrderFinder\\';
+
+	if ( 0 !== strpos( $class_name, $prefix ) ) {
+		return;
+	}
+
+	$relative = substr( $class_name, strlen( $prefix ) );
+	$path     = MHMORDERFINDER_PLUGIN_DIR . 'src/' . str_replace( '\\', '/', $relative ) . '.php';
+
+	if ( is_readable( $path ) ) {
+		require_once $path;
+	}
+}
+spl_autoload_register( 'mhmorderfinder_autoload' );
+
+/*
+ * Open the Lite/Pro seam before anything could fill it.
+ *
+ * Priority 0, and unconditional. A Pro add-on loads in the same request and
+ * hooks plugins_loaded too; declaring first means a fill never arrives at a
+ * registry that has not opened yet. It runs even when WooCommerce is absent:
+ * this plugin going inert must not turn an add-on's fill() into a fatal
+ * InvalidArgumentException. Declaring slots does nothing on its own - see
+ * src/Seam.php for why an empty slot never subtracts from the free core.
+ */
+add_action( 'plugins_loaded', array( \MHM\OrderFinder\Seam::class, 'declare_slots' ), 0 );
+
+/**
  * Declare compatibility with WooCommerce High-Performance Order Storage.
  *
  * The PRD makes HPOS/legacy behavioural parity a release requirement, so the
