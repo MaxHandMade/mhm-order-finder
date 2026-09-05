@@ -225,6 +225,32 @@ final class ShippedSurfaceTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * The shipped file count is a deliberate number, not a side effect.
+	 *
+	 * Every assertion above names something specific. None of them notices a
+	 * file nobody thought about - and that is how the surface actually grows.
+	 * Measured 2026-09-06: adding .gitattributes to the repository silently
+	 * took the archive from 48 files to 49, and every other test in this class
+	 * stayed green, because nothing had listed a file that did not exist yet.
+	 *
+	 * So the count is pinned. This test is EXPECTED to fail whenever the
+	 * surface changes; the point is that changing it requires saying so.
+	 * When it fails, read `php bin/build-release.php --list-shipped`, decide
+	 * whether the new entry belongs in a release, and then update this number
+	 * or .distignore - in that order of thinking.
+	 *
+	 * Turns red if: any file enters or leaves the archive.
+	 */
+	public function test_the_shipped_file_count_is_deliberate(): void {
+		self::assertCount(
+			48,
+			self::$entries,
+			"The shipped surface changed. Run: php bin/build-release.php --list-shipped\n"
+			. "Decide whether each new entry belongs in a release before updating this count."
+		);
+	}
+
+	/**
 	 * The plugin's own classes ship, and Composer's autoloader does not.
 	 *
 	 * This is the obligation Task 3 handed to Task 4. src/ is reachable only

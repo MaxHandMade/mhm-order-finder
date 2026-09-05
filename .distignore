@@ -13,6 +13,7 @@
 .git
 .github
 .gitignore
+.gitattributes
 .distignore
 bin
 tests
