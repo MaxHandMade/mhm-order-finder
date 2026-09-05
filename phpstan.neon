@@ -19,6 +19,14 @@ parameters:
         - src
         - mhm-order-finder.php
         - uninstall.php
+    # ui-core does not ride Composer's autoloader: it registers its own, so the
+    # analyser cannot discover mhmuicore_* from the vendor autoload map. Naming
+    # the file that declares them is telling PHPStan where the symbols live, not
+    # silencing a finding -- the alternative (a baseline entry for
+    # "function not found") would hide a real undefined-function bug later.
+    scanFiles:
+        - vendor/mhm/ui-core/register.php
+        - vendor/mhm/ui-core/bootstrap.php
     bootstrapFiles:
         - vendor/php-stubs/woocommerce-stubs/woocommerce-stubs.php
     excludePaths:

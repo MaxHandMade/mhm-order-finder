@@ -54,6 +54,35 @@ if ( ! defined( 'ABSPATH' ) ) {
 define( 'MHMORDERFINDER_VERSION', '0.0.1' );
 define( 'MHMORDERFINDER_PLUGIN_FILE', __FILE__ );
 define( 'MHMORDERFINDER_PLUGIN_DIR', plugin_dir_path( __FILE__ ) );
+define( 'MHMORDERFINDER_UI_CORE_DIR', MHMORDERFINDER_PLUGIN_DIR . 'vendor/mhm/ui-core' );
+
+/*
+ * Join the site's shared mhm/ui-core copy.
+ *
+ * REGISTER, never require the bootstrap. Every plugin that bundles ui-core
+ * registers its own copy and the registry boots the HIGHEST version among them,
+ * so one copy serves the whole site. Requiring bootstrap.php directly would
+ * define MHMUICORE_VERSION on the spot and turn every other copy's bootstrap
+ * into a no-op -- the first plugin WordPress loaded would win instead of the
+ * newest package. This plugin is expected to share sites with Rentiva and its
+ * Pro add-on, which both register 0.7.0.
+ *
+ * The literal must equal the version of the package in our own vendor/. Under-
+ * reporting hands the site to an older sibling's copy; over-reporting hands it
+ * to a copy that does not have what we claimed. bin/check-uicore-version.php
+ * locks the two together and runs in CI, because the literal cannot be read
+ * from the package: registration happens before any bootstrap loads.
+ */
+$mhmorderfinder_ui_core_register = MHMORDERFINDER_UI_CORE_DIR . '/register.php';
+
+if ( file_exists( $mhmorderfinder_ui_core_register ) ) {
+	require_once $mhmorderfinder_ui_core_register;
+
+	mhmuicore_register(
+		'0.8.1',
+		MHMORDERFINDER_UI_CORE_DIR . '/bootstrap.php'
+	);
+}
 
 /**
  * Declare compatibility with WooCommerce High-Performance Order Storage.

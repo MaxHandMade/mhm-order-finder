@@ -45,6 +45,16 @@ jobs:
 
       - run: composer run phpcs
 
+      # The ui-core version literal is written by hand -- registration happens
+      # before any bootstrap loads, so it cannot be read from the package. A
+      # hand-written version drifts the first time the dependency is updated,
+      # and the damage is invisible on a site running this plugin alone: the
+      # arbitration only picks the wrong copy when a sibling is installed too.
+      - name: Announce what this gate checks
+        run: echo "Gate:uicore-version - the registered mhm/ui-core literal equals the installed package."
+
+      - run: composer run check:uicore-version
+
   phpstan:
     name: phpstan (level 0 + full)
     runs-on: ubuntu-latest

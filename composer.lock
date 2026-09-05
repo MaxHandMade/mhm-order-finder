@@ -4,8 +4,88 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "2dcdcbfe17e3fd4ddc8f8ae65f96418d",
-    "packages": [],
+    "content-hash": "58c858a997a1b01d72b2e09050ac7725",
+    "packages": [
+        {
+            "name": "mhm/ui-core",
+            "version": "v0.8.1",
+            "source": {
+                "type": "git",
+                "url": "https://github.com/MaxHandMade/mhm-ui-core.git",
+                "reference": "12c6a3d01f736f2ad31856f0b5a7546fe2a2fb61"
+            },
+            "dist": {
+                "type": "zip",
+                "url": "https://api.github.com/repos/MaxHandMade/mhm-ui-core/zipball/12c6a3d01f736f2ad31856f0b5a7546fe2a2fb61",
+                "reference": "12c6a3d01f736f2ad31856f0b5a7546fe2a2fb61",
+                "shasum": ""
+            },
+            "require": {
+                "php": ">=8.1"
+            },
+            "require-dev": {
+                "dealerdirect/phpcodesniffer-composer-installer": "^1.1",
+                "php-stubs/wordpress-stubs": "^7.1",
+                "phpstan/phpstan": "^2.0",
+                "phpunit/phpunit": "^9.6",
+                "squizlabs/php_codesniffer": "^3.9",
+                "szepeviktor/phpstan-wordpress": "^2.0",
+                "wp-coding-standards/wpcs": "^3.2",
+                "yoast/phpunit-polyfills": "^2.0"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "MHMUiCore\\": "src/"
+                }
+            },
+            "autoload-dev": {
+                "psr-4": {
+                    "MHMUiCore\\Tests\\": "tests/"
+                }
+            },
+            "scripts": {
+                "test": [
+                    "@php ./vendor/bin/phpunit -c phpunit.xml"
+                ],
+                "test:wp": [
+                    "@php ./vendor/bin/phpunit -c phpunit-integration.xml"
+                ],
+                "phpcs": [
+                    "@php ./vendor/bin/phpcs --standard=phpcs.xml"
+                ],
+                "phpstan": [
+                    "@php ./vendor/bin/phpstan analyse --memory-limit=1G"
+                ],
+                "check:php-namespace": [
+                    "@php ./bin/check-php-namespace.php"
+                ],
+                "check:error-prefix": [
+                    "@php ./bin/check-error-prefix.php"
+                ],
+                "check:no-i18n": [
+                    "@php ./bin/check-no-i18n.php"
+                ],
+                "check": [
+                    "@phpcs",
+                    "@phpstan",
+                    "@test",
+                    "@check:php-namespace",
+                    "@check:error-prefix",
+                    "@check:no-i18n"
+                ]
+            },
+            "license": [
+                "GPL-2.0-or-later"
+            ],
+            "description": "Shared WordPress UI infrastructure for MHM plugins: component factory, React admin kit, free-core/Pro tier seam.",
+            "support": {
+                "source": "https://github.com/MaxHandMade/mhm-ui-core/tree/v0.8.1",
+                "issues": "https://github.com/MaxHandMade/mhm-ui-core/issues"
+            },
+            "time": "2026-09-05T20:58:23+00:00"
+        }
+    ],
     "packages-dev": [
         {
             "name": "dealerdirect/phpcodesniffer-composer-installer",
