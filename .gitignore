@@ -5,3 +5,10 @@
 .DS_Store
 Thumbs.db
 .claude/memory/
+
+# Gate probes. bin/check-gate-coverage.php plants files containing
+# `echo $_GET['x'];` to prove phpcs is not blind, then deletes them - but not if
+# it is killed mid-run. A committed probe would be reflected XSS in a released
+# plugin, produced by the tool meant to find exactly that. Git must never be
+# able to record one.
+zz-gate-probe.php

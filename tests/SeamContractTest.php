@@ -210,31 +210,153 @@ final class SeamContractTest extends WP_UnitTestCase {
 	 * grows a capabilities() accessor.
 	 */
 	public function test_the_free_core_never_asks_whether_a_paid_tier_exists(): void {
-		$files = glob( dirname( __DIR__ ) . '/src/*.php' );
-		self::assertNotEmpty( $files, 'Nothing under src/ was scanned; this probe would be vacuous.' );
+		$root = dirname( __DIR__ );
+
+		/*
+		 * Recursive, and the plugin file is included. The first version globbed
+		 * src/*.php only: Phase 1B adds src/Search/ and every file under it
+		 * would have gone unscanned, silently. An independent audit caught it
+		 * before that happened.
+		 */
+		$files = array( $root . '/mhm-order-finder.php' );
+
+		$iterator = new \RecursiveIteratorIterator(
+			new \RecursiveDirectoryIterator( $root . '/src', \FilesystemIterator::SKIP_DOTS )
+		);
+
+		foreach ( $iterator as $file ) {
+			if ( 'php' === strtolower( (string) $file->getExtension() ) ) {
+				$files[] = (string) $file->getPathname();
+			}
+		}
+
+		self::assertGreaterThan( 1, count( $files ), 'Nothing under src/ was scanned; this probe would be vacuous.' );
+
+		$saw_code = false;
 
 		foreach ( $files as $file ) {
 			$code = self::code_without_comments( $file );
 
-			// Positive control: the probe must still be able to SEE code, or
-			// its silence below would mean nothing.
-			self::assertStringContainsString(
-				'SlotRegistry',
-				$code,
-				sprintf( 'The probe read no code out of %s; its verdict would be vacuous.', basename( $file ) )
-			);
+			if ( str_contains( $code, 'SlotRegistry' ) ) {
+				$saw_code = true;
+			}
 
-			self::assertStringNotContainsString(
-				'Capabilities',
+			// Case-insensitive: mhmuicore_capabilities() would sail past a
+			// case-sensitive check while asking the forbidden question.
+			self::assertStringNotContainsStringIgnoringCase(
+				'capabilities',
 				$code,
 				sprintf( '%s asks whether a paid tier exists.', basename( $file ) )
 			);
 		}
 
+		// Positive control: the probe must still be able to SEE code, or its
+		// silence above would mean nothing.
+		self::assertTrue( $saw_code, 'The probe read no code at all; its verdict would be vacuous.' );
+
 		self::assertFalse(
 			method_exists( Seam::class, 'capabilities' ),
 			'The seam must not expose a capability accessor; see docs/faz-1/01-seam-contract-decision.md.'
 		);
+
+		/*
+		 * has_fills() is the same question in different clothes: "is anything
+		 * from the paid tier present here?". The ban is structural, not
+		 * lexical, so the free core must not call that either. The test suite
+		 * may - it is asserting the seam's shape, not branching on a tier.
+		 */
+		foreach ( $files as $file ) {
+			self::assertStringNotContainsString(
+				'has_fills',
+				self::code_without_comments( $file ),
+				sprintf( '%s branches on whether a paid tier filled a slot.', basename( $file ) )
+			);
+		}
+	}
+
+	/**
+	 * 🔴 A fill that arrives BEFORE the declaration hook must still work.
+	 *
+	 * The plugin used to claim that declaring at plugins_loaded priority 0 put
+	 * it "ahead of any add-on regardless of plugin load order". That was wrong,
+	 * and an independent audit caught it. WordPress sorts active_plugins
+	 * (wp-admin/includes/plugin.php, sort($current) on activation), and
+	 * "mhm-order-finder-pro/..." sorts BEFORE "mhm-order-finder/..." because
+	 * "-" is 0x2D and "/" is 0x2F. So the Pro file is included first, registers
+	 * its plugins_loaded callback first, and at equal priority WordPress calls
+	 * it first. A Pro that fills at priority 0 would hit a registry that had not
+	 * opened yet: InvalidArgumentException, white screen, on a paying
+	 * customer's site. A Pro that guarded with is_declared() would instead go
+	 * silently dead - the exact failure this seam exists to prevent.
+	 *
+	 * The fix is not a priority number, because any number can be tied. The
+	 * slots are declared lazily by registry() itself, so the first caller wins
+	 * whoever it is and hook order stops mattering.
+	 *
+	 * Turns red if: declaration moves back out of registry() into the hook.
+	 */
+	public function test_a_fill_arriving_before_the_declaration_hook_still_works(): void {
+		$harness = <<<'PHP'
+<?php
+define( 'ABSPATH', __DIR__ );
+
+$GLOBALS['hooks'] = array();
+
+function plugin_dir_path( $f ) { return dirname( $f ) . '/'; }
+function plugin_basename( $f ) { return basename( dirname( $f ) ) . '/' . basename( $f ); }
+function add_action( $hook, $cb, $priority = 10, $args = 1 ) { $GLOBALS['hooks'][ $hook ][ $priority ][] = $cb; }
+function add_filter( ...$a ) {}
+function apply_filters( $h, $v, ...$a ) { return $v; }
+function do_action( ...$a ) {}
+function esc_html__( $s, $d = null ) { return $s; }
+function esc_html( $s ) { return $s; }
+function __( $s, $d = null ) { return $s; }
+
+require __DIR__ . '/mhm-order-finder.php';
+
+// ui-core boots at plugins_loaded 0 and is registered first, because the
+// plugin file requires register.php before adding anything of its own.
+mhmuicore_boot();
+
+// Now the add-on, loaded EARLIER than this plugin, fills at the same priority
+// and therefore runs BEFORE this plugin's own declaration callback.
+try {
+	MHM\OrderFinder\Seam::registry()->fill(
+		MHM\OrderFinder\Seam::SLOT_ORDER_ACTIONS,
+		static function ( ArrayObject $c ): void { $c->append( 'pro' ); }
+	);
+} catch ( Throwable $e ) {
+	echo 'THREW:' . get_class( $e ) . ':' . $e->getMessage();
+	exit( 0 );
+}
+
+$actions = new ArrayObject( array( 'view' ) );
+MHM\OrderFinder\Seam::registry()->run( MHM\OrderFinder\Seam::SLOT_ORDER_ACTIONS, $actions );
+
+echo 'FILLED:' . implode( ',', $actions->getArrayCopy() );
+PHP;
+
+		$probe = dirname( __DIR__ ) . '/zz-early-fill-probe.php';
+		file_put_contents( $probe, $harness );
+
+		$lines = array();
+		$code  = 0;
+
+		try {
+			exec( 'php ' . escapeshellarg( $probe ) . ' 2>&1', $lines, $code );
+		} finally {
+			unlink( $probe );
+		}
+
+		$output = implode( "\n", $lines );
+
+		self::assertSame( 0, $code, "The early-fill harness did not run:\n" . $output );
+		self::assertStringNotContainsString(
+			'THREW:',
+			$output,
+			'An add-on loaded before this plugin cannot fill the seam. That is a white screen on a paying site.'
+		);
+		self::assertStringContainsString( 'FILLED:view,pro', $output );
 	}
 
 	/**

@@ -66,45 +66,69 @@ final class Seam {
 	/**
 	 * The registry Lite declares into and Pro fills.
 	 *
+	 * 🔴 THE SLOTS ARE DECLARED HERE, NOT ON A HOOK, AND THAT IS THE FIX FOR A
+	 * REAL DEFECT.
+	 *
+	 * This class used to declare on plugins_loaded priority 0 and claim that
+	 * put it "ahead of any add-on regardless of plugin load order". An
+	 * independent audit showed the claim was false and the code below is what
+	 * replaced it. WordPress sorts active_plugins on activation
+	 * (wp-admin/includes/plugin.php, sort($current)), and
+	 * "mhm-order-finder-pro/..." sorts BEFORE "mhm-order-finder/..." because
+	 * "-" is 0x2D and "/" is 0x2F. The Pro file is therefore included first,
+	 * registers its plugins_loaded callback first, and at equal priority
+	 * WordPress calls it first. A Pro filling at priority 0 met a registry that
+	 * had not opened: InvalidArgumentException, white screen, on a paying
+	 * customer's site. A Pro that guarded with is_declared() would have gone
+	 * silently dead instead - the failure this seam exists to prevent.
+	 *
+	 * No priority number fixes that, because any number can be tied. Declaring
+	 * on first use does: whoever asks first gets an open registry, and hook
+	 * order stops being part of the contract.
+	 *
 	 * @return SlotRegistry
 	 */
 	public static function registry(): SlotRegistry {
 		if ( null === self::$registry ) {
 			// No infix: see the class docblock.
-			self::$registry = new SlotRegistry( 'mhmorderfinder' );
+			$registry = new SlotRegistry( 'mhmorderfinder' );
+
+			$registry->declare_slot(
+				self::SLOT_SEARCH_FIELDS,
+				'Add a field the search accepts. Receives the field registry.'
+			);
+			$registry->declare_slot(
+				self::SLOT_ORDER_ACTIONS,
+				'Add a row action offered on a found order. Receives the action collection.'
+			);
+			$registry->declare_slot(
+				self::SLOT_ADMIN_SECTIONS,
+				'Add a section to the order detail view. Receives the section collection.'
+			);
+
+			self::$registry = $registry;
 		}
 
 		return self::$registry;
 	}
 
 	/**
-	 * Declare every slot, before anything could fill one.
+	 * Open the seam early, so its state does not depend on who asked first.
 	 *
-	 * Wired to plugins_loaded priority 0. A Pro add-on loads in the same
-	 * request and hooks plugins_loaded too; declaring at 0 puts this ahead of
-	 * it regardless of plugin load order, so a fill never arrives at a
-	 * registry that has not opened yet.
+	 * Wired to plugins_loaded priority 0. This is no longer load-bearing -
+	 * registry() declares on first use - but it keeps the seam in one
+	 * predictable state from early in the request whether or not anything
+	 * touches it, which makes a debugging session read the same way every time.
+	 *
+	 * 🔴 A NOTE FOR THE PRO AUTHOR: fill at plugins_loaded priority >= 1, not
+	 * 0. Declaration order is handled, but ui-core itself boots at priority 0,
+	 * and if the Pro add-on does not bundle its own copy of the package then
+	 * SlotRegistry is only loaded once THIS plugin's register.php has run. At
+	 * priority 0, with the Pro file loaded first, that has not happened yet.
 	 *
 	 * @return void
 	 */
 	public static function declare_slots(): void {
-		$registry = self::registry();
-
-		if ( $registry->is_declared( self::SLOT_SEARCH_FIELDS ) ) {
-			return;
-		}
-
-		$registry->declare_slot(
-			self::SLOT_SEARCH_FIELDS,
-			'Add a field the search accepts. Receives the field registry.'
-		);
-		$registry->declare_slot(
-			self::SLOT_ORDER_ACTIONS,
-			'Add a row action offered on a found order. Receives the action collection.'
-		);
-		$registry->declare_slot(
-			self::SLOT_ADMIN_SECTIONS,
-			'Add a section to the order detail view. Receives the section collection.'
-		);
+		self::registry();
 	}
 }

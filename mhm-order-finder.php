@@ -105,7 +105,21 @@ function mhmorderfinder_autoload( string $class_name ): void {
 	}
 
 	$relative = substr( $class_name, strlen( $prefix ) );
-	$path     = MHMORDERFINDER_PLUGIN_DIR . 'src/' . str_replace( '\\', '/', $relative ) . '.php';
+
+	/*
+	 * A class name reaches an autoloader as whatever string the caller passed:
+	 * class_exists() and `new $name` do not validate it. Without this check,
+	 * "MHM\OrderFinder\..\..\..\wp-config" becomes "../../../wp-config.php" and
+	 * gets required. Exploiting it needs some other code on the site to look up
+	 * an attacker-controlled class name, so it is remote rather than obvious -
+	 * which is exactly the kind of thing to close with one line instead of
+	 * arguing about reachability.
+	 */
+	if ( 1 !== preg_match( '/^[A-Za-z0-9_\\\\]+$/', $relative ) ) {
+		return;
+	}
+
+	$path = MHMORDERFINDER_PLUGIN_DIR . 'src/' . str_replace( '\\', '/', $relative ) . '.php';
 
 	if ( is_readable( $path ) ) {
 		require_once $path;
@@ -114,16 +128,36 @@ function mhmorderfinder_autoload( string $class_name ): void {
 spl_autoload_register( 'mhmorderfinder_autoload' );
 
 /*
- * Open the Lite/Pro seam before anything could fill it.
+ * Open the Lite/Pro seam early.
  *
- * Priority 0, and unconditional. A Pro add-on loads in the same request and
- * hooks plugins_loaded too; declaring first means a fill never arrives at a
- * registry that has not opened yet. It runs even when WooCommerce is absent:
- * this plugin going inert must not turn an add-on's fill() into a fatal
- * InvalidArgumentException. Declaring slots does nothing on its own - see
- * src/Seam.php for why an empty slot never subtracts from the free core.
+ * Priority 0, and unconditional - it runs even when WooCommerce is absent,
+ * because this plugin going inert must not turn an add-on's fill() into a
+ * fatal. This is NOT what makes the ordering safe, though: Seam::registry()
+ * declares its slots on first use, so whoever asks first gets an open registry.
+ * See the long note in src/Seam.php for why a priority number could never have
+ * been the answer.
+ *
+ * Guarded on the loader having actually been registered. Without ui-core there
+ * is no SlotRegistry class, and calling this would fatal with "Class not
+ * found" - a confusing way to report a missing dependency. The admin notice
+ * below says it plainly instead.
  */
-add_action( 'plugins_loaded', array( \MHM\OrderFinder\Seam::class, 'declare_slots' ), 0 );
+if ( function_exists( 'mhmuicore_register' ) ) {
+	add_action( 'plugins_loaded', array( \MHM\OrderFinder\Seam::class, 'declare_slots' ), 0 );
+} else {
+	add_action(
+		'admin_notices',
+		static function (): void {
+			printf(
+				'<div class="notice notice-error"><p>%s</p></div>',
+				esc_html__(
+					'MHM Order Finder is missing its bundled mhm/ui-core package and cannot start. Reinstall the plugin.',
+					'mhm-order-finder'
+				)
+			);
+		}
+	);
+}
 
 /**
  * Declare compatibility with WooCommerce High-Performance Order Storage.

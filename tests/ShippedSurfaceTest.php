@@ -225,6 +225,47 @@ final class ShippedSurfaceTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * 🔴 The vendor negation must not hand back what the bare rules dropped.
+	 *
+	 * ".distignore" excludes bare names like "composer.json", ".git" and
+	 * "tests" - and those match on ANY path component, so they cover the
+	 * dependency too. But "!/vendor/mhm" comes later in the file, and last
+	 * match wins, so it re-includes every one of them inside the package.
+	 * Measured 2026-09-06 by an independent audit: vendor/mhm/ui-core's own
+	 * composer.json was shipping.
+	 *
+	 * Harmless today. Not harmless the day the constraint is a branch rather
+	 * than a tag: Composer installs from source, vendor/mhm/ui-core/.git
+	 * appears, the bare ".git" rule catches it and the negation hands the whole
+	 * repository history back to the archive.
+	 *
+	 * Turns red if: an explicit re-exclusion is dropped from .distignore.
+	 */
+	public function test_the_vendor_negation_does_not_resurrect_dropped_shapes(): void {
+		$forbidden_inside_vendor = array(
+			'vendor/mhm/ui-core/composer.json',
+			'vendor/mhm/ui-core/package.json',
+			'vendor/mhm/ui-core/README.md',
+		);
+
+		foreach ( $forbidden_inside_vendor as $path ) {
+			self::assertNotContains( $path, self::$entries, $path . ' must not ship.' );
+		}
+
+		foreach ( array( '.git', 'tests', '.github', 'phpcs.xml', 'phpunit.xml' ) as $shape ) {
+			$hits = array_values(
+				array_filter(
+					self::$entries,
+					static fn( string $e ): bool => str_contains( $e, '/' . $shape . '/' )
+						|| str_ends_with( $e, '/' . $shape )
+				)
+			);
+
+			self::assertSame( array(), $hits, "The archive contains {$shape} inside a dependency." );
+		}
+	}
+
+	/**
 	 * The shipped file count is a deliberate number, not a side effect.
 	 *
 	 * Every assertion above names something specific. None of them notices a
@@ -242,8 +283,13 @@ final class ShippedSurfaceTest extends WP_UnitTestCase {
 	 * Turns red if: any file enters or leaves the archive.
 	 */
 	public function test_the_shipped_file_count_is_deliberate(): void {
+		/*
+		 * 48 -> 47 on 2026-09-06: vendor/mhm/ui-core/composer.json stopped
+		 * shipping once the vendor negation was stopped from resurrecting the
+		 * bare exclusions above it. Said out loud, which is the point.
+		 */
 		self::assertCount(
-			48,
+			47,
 			self::$entries,
 			"The shipped surface changed. Run: php bin/build-release.php --list-shipped\n"
 			. "Decide whether each new entry belongs in a release before updating this count."

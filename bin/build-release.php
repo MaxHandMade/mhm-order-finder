@@ -151,9 +151,21 @@ function mhmorderfinder_is_excluded( string $rel, array $patterns ): bool {
  * @return list<string>
  */
 function mhmorderfinder_collect( string $dir, string $rel_dir, array $patterns ): array {
-	$found = array();
+	$found   = array();
+	$entries = scandir( $dir );
 
-	foreach ( array_diff( (array) scandir( $dir ), array( '.', '..' ) ) as $entry ) {
+	/*
+	 * An unreadable directory must stop the build, not quietly contribute
+	 * nothing. `(array) false` is an empty array, so without this check a
+	 * permissions problem produces an archive that is missing files and says
+	 * nothing about it - and the must-ship list below only guards four paths.
+	 */
+	if ( false === $entries ) {
+		fwrite( STDERR, "REFUSING: could not read {$dir}; the archive would be silently incomplete.\n" );
+		exit( 1 );
+	}
+
+	foreach ( array_diff( $entries, array( '.', '..' ) ) as $entry ) {
 		$path = $dir . '/' . $entry;
 		$rel  = '' === $rel_dir ? (string) $entry : $rel_dir . '/' . $entry;
 
@@ -196,6 +208,40 @@ $must_ship = array(
 foreach ( $must_ship as $required ) {
 	if ( ! in_array( $required, $shipped, true ) ) {
 		fwrite( STDERR, "REFUSING: {$required} is not in the archive; the plugin would fatal.\n" );
+		exit( 1 );
+	}
+}
+
+/*
+ * 🔴 Never ship a gate probe, whatever .distignore says.
+ *
+ * bin/check-gate-coverage.php plants files containing `echo $_GET['x'];` to
+ * prove phpcs is not blind, and deletes them again - but not if it is killed
+ * mid-run. A leftover probe is reflected XSS in a released plugin, produced by
+ * the tool meant to prevent exactly that. This refusal is by NAME rather than
+ * by pattern file, so no edit to .distignore can quietly re-enable it.
+ */
+foreach ( $shipped as $path ) {
+	if ( 'zz-gate-probe.php' === basename( $path ) ) {
+		fwrite( STDERR, "REFUSING: {$path} is a leftover gate probe and must never ship.\n" );
+		fwrite( STDERR, "Delete it; it was planted by bin/check-gate-coverage.php.\n" );
+		exit( 1 );
+	}
+
+	/*
+	 * 🔴 A repository never ships, whatever .distignore says.
+	 *
+	 * .distignore excludes ".git" as a bare name, but a later "!" negation
+	 * re-includes everything under the path it re-opens - last match wins. So a
+	 * dependency installed from a BRANCH rather than a tag brings its .git
+	 * directory, the bare rule that would have caught it has been negated away,
+	 * and the whole history lands in a public release archive. This refusal
+	 * lives in code precisely because .distignore can be edited and this
+	 * cannot.
+	 */
+	if ( str_contains( '/' . $path . '/', '/.git/' ) ) {
+		fwrite( STDERR, "REFUSING: {$path} is inside a git repository; history must never ship.\n" );
+		fwrite( STDERR, "A dependency installed from a branch brings its .git directory with it.\n" );
 		exit( 1 );
 	}
 }
@@ -243,10 +289,21 @@ if ( true !== $zip->open( $output, ZipArchive::CREATE ) ) {
  * across every other plugin.
  */
 foreach ( $shipped as $rel ) {
-	$zip->addFile( $root . '/' . $rel, SLUG . '/' . $rel );
+	if ( ! $zip->addFile( $root . '/' . $rel, SLUG . '/' . $rel ) ) {
+		fwrite( STDERR, "REFUSING: could not add {$rel} to the archive.\n" );
+		exit( 1 );
+	}
 }
 
-$zip->close();
+/*
+ * close() is where a full disk or a bad path actually surfaces: addFile() only
+ * queues. Reporting "ARCHIVE:" after an unchecked close would announce a file
+ * that may not exist or may be truncated.
+ */
+if ( ! $zip->close() ) {
+	fwrite( STDERR, "REFUSING: the archive could not be written to {$output}.\n" );
+	exit( 1 );
+}
 
 echo 'SHIPPED: ' . count( $shipped ) . PHP_EOL;
 echo 'ARCHIVE: ' . $output . PHP_EOL;

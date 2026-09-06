@@ -97,18 +97,51 @@ $probes = array(
 
 $planted = array();
 
+/*
+ * 🔴 FOUR DEFENCES, BECAUSE DELETION IS NOT A GUARANTEE.
+ *
+ * The unlink further down runs on every normal exit path. It does not run on
+ * SIGINT, SIGTERM, a CI timeout, or a fatal inside the phpcs run - and what
+ * would be left behind is `echo $_GET['x'];` sitting in a plugin directory that
+ * a live site serves. Reflected XSS, created by the tool whose entire purpose
+ * is to find that shape. So:
+ *
+ *   1. an ABSPATH guard, so a direct HTTP request to a stray probe does nothing
+ *      while phpcs still sees the offending line;
+ *   2. register_shutdown_function, which also fires on a fatal;
+ *   3. .gitignore, so a stray probe can never be committed;
+ *   4. the release builder REFUSES any file named like a probe.
+ *
+ * Reported by an independent audit, 2026-09-06. The cleanup below was the only
+ * defence before it.
+ */
+$template = "<?php\ndeclare(strict_types=1);\n"
+	. "// Planted by check-gate-coverage.php; removed before this script exits.\n"
+	. "// The guard keeps a stray copy inert over HTTP; phpcs still reads the line below.\n"
+	. "if ( ! defined( 'ABSPATH' ) ) {\n\texit;\n}\n"
+	. "echo \$_GET['x'];\n";
+
 foreach ( $probes as $probe ) {
 	if ( ! is_dir( dirname( $probe ) ) ) {
 		continue;
 	}
 
-	file_put_contents(
-		$probe,
-		"<?php\ndeclare(strict_types=1);\n// Planted by check-gate-coverage.php; removed before this script exits.\necho \$_GET['x'];\n"
-	);
+	if ( false === file_put_contents( $probe, $template ) ) {
+		continue;
+	}
 
 	$planted[] = $probe;
 }
+
+register_shutdown_function(
+	static function () use ( &$planted ): void {
+		foreach ( $planted as $probe ) {
+			if ( file_exists( $probe ) ) {
+				unlink( $probe );
+			}
+		}
+	}
+);
 
 if ( count( $planted ) !== count( $probes ) ) {
 	foreach ( $planted as $probe ) {

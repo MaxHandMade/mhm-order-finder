@@ -49,9 +49,17 @@ CLAUDE.md
 # registers 0.7.0, so OUR copy is the one that serves Rentiva too. A class
 # deleted here to save bytes is a fatal error in a sibling plugin.
 #
-# Only items with NO RUNTIME PATH come out, and two of them for a reason beyond
-# size: PurityScanner and ProLock carry the vocabulary of a paid tier, and a
-# WordPress.org reviewer greps the free archive for exactly that shape.
+# Only items with NO RUNTIME PATH come out. PurityScanner and ProLock go first
+# among them: both are tooling a free core never calls, and both carry the
+# vocabulary of a paid tier.
+#
+# 📌 Honest about what that buys, measured 2026-09-06: it does NOT make the
+# archive free of the words. SlotRegistry.php and Capabilities.php still ship
+# and their comments say "pro_seam", "crippleware", "Pro add-on", "licence
+# code" - four hits each. What removing these two files achieves is narrower:
+# no shipped CODE implements a licence check or a tier lock. A reviewer reading
+# comments finds an explanation; a reviewer grepping for a mechanism finds
+# none. Do not let this line imply more than that.
 
 /vendor/*
 !/vendor/mhm
@@ -65,3 +73,28 @@ CLAUDE.md
 /vendor/mhm/ui-core/README-tr.md
 /vendor/mhm/ui-core/assets/README.md
 /vendor/mhm/ui-core/package.json
+
+# 🔴 The negation above hands back MORE than the four items below it.
+#
+# The bare names in the first block ("composer.json", ".git", "tests", ...)
+# match on any path component, so they already covered the dependency - and
+# then "!/vendor/mhm" re-included every one of them, because last match wins.
+# Measured 2026-09-06 by an independent audit: the package's own composer.json
+# was shipping.
+#
+# Harmless with a tagged constraint. NOT harmless with a branch one: Composer
+# then installs from source, vendor/mhm/ui-core/.git appears, and the bare
+# ".git" rule that would have caught it has been negated away - the whole
+# repository history would land in the release archive.
+#
+# bin/build-release.php refuses any ".git" path outright as a second defence,
+# because this file can be edited and that refusal cannot.
+/vendor/mhm/ui-core/composer.json
+/vendor/mhm/ui-core/composer.lock
+/vendor/mhm/ui-core/.git
+/vendor/mhm/ui-core/.github
+/vendor/mhm/ui-core/tests
+/vendor/mhm/ui-core/bin
+/vendor/mhm/ui-core/phpcs.xml
+/vendor/mhm/ui-core/phpunit.xml
+/vendor/mhm/ui-core/phpstan.neon

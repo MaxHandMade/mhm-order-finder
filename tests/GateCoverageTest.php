@@ -176,6 +176,87 @@ final class GateCoverageTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * 🔴 A stray probe must never be able to reach the archive.
+	 *
+	 * The checker deletes its probes on every normal exit path, but deletion is
+	 * not a guarantee: SIGINT, SIGTERM, a CI timeout or a fatal during the phpcs
+	 * run all skip it. What is left behind is a file containing
+	 * `echo $_GET['x'];` inside a plugin directory served by a live site -
+	 * reflected XSS, created by the tool whose whole purpose is finding that
+	 * shape. Cleanup is therefore only the first defence; these are the others.
+	 *
+	 * Turns red if: the builder stops rejecting probe files by name.
+	 */
+	public function test_a_stray_probe_can_never_reach_the_archive(): void {
+		$root  = dirname( __DIR__ );
+		$stray = $root . '/src/zz-gate-probe.php';
+
+		file_put_contents( $stray, "<?php\necho \$_GET['x'];\n" );
+
+		try {
+			$lines = array();
+			$code  = 0;
+			exec(
+				'php ' . escapeshellarg( $root . '/bin/build-release.php' ) . ' --list-shipped 2>&1',
+				$lines,
+				$code
+			);
+		} finally {
+			unlink( $stray );
+		}
+
+		self::assertNotSame(
+			0,
+			$code,
+			"The builder happily shipped a leftover probe:\n" . implode( "\n", $lines )
+		);
+
+		self::assertStringContainsString(
+			'zz-gate-probe.php',
+			implode( "\n", $lines ),
+			'The builder must name the file it refused.'
+		);
+	}
+
+	/**
+	 * A probe left behind must be inert, not exploitable.
+	 *
+	 * Even with the builder refusing and git ignoring it, a stray file still
+	 * sits in a directory the web server serves. An ABSPATH guard makes a direct
+	 * request return nothing while leaving the file exactly as offensive to
+	 * phpcs - which is the whole point of planting it.
+	 *
+	 * Turns red if: the probe template loses its guard.
+	 */
+	public function test_a_stray_probe_is_inert_when_requested_directly(): void {
+		$source = (string) file_get_contents( dirname( __DIR__ ) . '/bin/check-gate-coverage.php' );
+
+		self::assertStringContainsString(
+			"defined( 'ABSPATH' )",
+			$source,
+			'The planted probe must carry an ABSPATH guard so a direct request does nothing.'
+		);
+
+		self::assertStringContainsString(
+			'register_shutdown_function',
+			$source,
+			'Probe cleanup must also run when the script dies unexpectedly.'
+		);
+	}
+
+	/**
+	 * Git must never be able to record a probe.
+	 *
+	 * Turns red if: the ignore rule is dropped, which is how a probe becomes a
+	 * committed, then released, file.
+	 */
+	public function test_git_ignores_probe_files(): void {
+		$ignore = (string) file_get_contents( dirname( __DIR__ ) . '/.gitignore' );
+
+		self::assertStringContainsString( 'zz-gate-probe.php', $ignore );
+	}
+
+	/**
 	 * An empty scan set must fail loudly, not report success.
 	 *
 	 * A checker handed nothing to scan and answering "0 problems" is the
