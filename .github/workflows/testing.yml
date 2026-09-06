@@ -55,6 +55,18 @@ jobs:
 
       - run: composer run check:uicore-version
 
+      # A green phpcs proves the files it read were clean, never that it read
+      # the files that ship. An exclude-pattern wins over an explicitly named
+      # file, so a misconfigured scope returns zero findings AND zero files -
+      # measured here 2026-09-06, and the recorded Rentiva case is exactly this
+      # with vendor/mhm/ui-core inside the archive. This step reconciles the
+      # shipped .php list against what phpcs reports processing, and plants a
+      # known defect first so a blind scanner cannot claim coverage.
+      - name: Announce what this gate checks
+        run: echo "Gate:gate-coverage - every shipped .php is on a gate path, proven with planted defects."
+
+      - run: composer run check:gate-coverage
+
   phpstan:
     name: phpstan (level 0 + full)
     runs-on: ubuntu-latest

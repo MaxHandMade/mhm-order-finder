@@ -15,12 +15,38 @@
 	Only genuine noise sniffs are excluded below, and each one says why.
 	-->
 
-	<!-- Scan scope: the distributable surface. -->
+	<!--
+	Scan scope: the distributable surface - ALL of it.
+
+	🔴 The vendor directory is not excluded wholesale, and that is deliberate.
+	`mhm/ui-core` SHIPS inside the release archive, so its PHP is part of what a
+	WordPress.org reviewer reads and part of what runs on a customer's site. A
+	blanket vendor exclusion would leave 28 shipped files that no standard
+	applies to.
+
+	🔴 And an exclusion is not a scope narrowing - it wins over an explicit file
+	argument too. Measured 2026-09-06: with `*/vendor/*` present, passing a file
+	under vendor/ to phpcs BY NAME returned `{"totals":{"errors":0},"files":{}}`
+	- zero findings because zero files were read. That is how a gate reports
+	"clean" about code it never opened, and it is why bin/check-gate-coverage.php
+	reconciles the shipped list against what phpcs says it processed rather than
+	trusting this configuration.
+
+	Only the parts of ui-core that do NOT ship are excluded below, and the list
+	matches .distignore. If the two ever disagree, the shipped surface is the
+	authority.
+	-->
 	<file>mhm-order-finder.php</file>
 	<file>uninstall.php</file>
 	<file>src</file>
+	<file>vendor/mhm/ui-core/bootstrap.php</file>
+	<file>vendor/mhm/ui-core/register.php</file>
+	<file>vendor/mhm/ui-core/src</file>
 
-	<exclude-pattern>*/vendor/*</exclude-pattern>
+	<!-- Not shipped (see .distignore), so not this gate's business. -->
+	<exclude-pattern>*/vendor/mhm/ui-core/src/Cli/*</exclude-pattern>
+	<exclude-pattern>*/vendor/mhm/ui-core/src/Seam/PurityScanner\.php</exclude-pattern>
+
 	<exclude-pattern>*/node_modules/*</exclude-pattern>
 	<exclude-pattern>*/build/*</exclude-pattern>
 	<exclude-pattern>*.js</exclude-pattern>
@@ -46,7 +72,21 @@
 	<rule ref="WordPress.DB"/>
 	<rule ref="PHPCompatibilityWP"/>
 
-	<rule ref="Generic.PHP.RequireStrictTypes"/>
+	<!--
+	Every file that can execute declares strict types.
+
+	index.php is the one shape that cannot: it is WordPress's directory-listing
+	guard - a docblock and nothing else, no statement to type-check. Requiring a
+	declaration there would be asking a file with no code to promise something
+	about code it does not have.
+
+	This is a narrowing of the rule's SUBJECT, not a suppression of a finding:
+	any index.php that grows real code stops being this shape, and the exclusion
+	should be revisited the moment one does.
+	-->
+	<rule ref="Generic.PHP.RequireStrictTypes">
+		<exclude-pattern>*/index\.php</exclude-pattern>
+	</rule>
 
 	<rule ref="WordPress">
 		<!--
@@ -96,6 +136,17 @@
 
 	The plugin SLUG and text domain stay "mhm-order-finder": those must match the
 	directory entry and are not what the tokenizer measures here.
+
+	🔴 THE ui-core TOKENS BELOW DO NOT LOOSEN THIS PLUGIN'S LOCK. They are a
+	dependency's OWN prefix, and it ships inside our archive, so its globals are
+	on the surface a reviewer reads - which is precisely why the gate now scans
+	it at all. Its prefix is already a single token and already unique; refusing
+	to recognise it would not make anything safer, it would only mean the gate
+	reports 42 findings it can never act on and is therefore never run.
+
+	The distinction that matters: nothing this plugin declares may use them.
+	`mhmuicore_*` in src/ or mhm-order-finder.php would be squatting on another
+	package's namespace, and no sniff catches that - it is a review question.
 	-->
 	<rule ref="WordPress.NamingConventions.PrefixAllGlobals">
 		<properties>
@@ -103,6 +154,10 @@
 				<element value="mhmorderfinder"/>
 				<element value="MHMORDERFINDER"/>
 				<element value="MHM\OrderFinder"/>
+				<!-- Upstream: mhm/ui-core, shipped inside our archive. -->
+				<element value="mhmuicore"/>
+				<element value="MHMUICORE"/>
+				<element value="MHMUiCore"/>
 			</property>
 		</properties>
 	</rule>
