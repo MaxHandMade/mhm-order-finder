@@ -199,6 +199,18 @@ function mhmorderfinder_has_woocommerce(): bool {
  * admin notice and stays inert. The PRD lists this as an acceptance criterion.
  */
 function mhmorderfinder_bootstrap(): void {
+	/*
+	 * Without ui-core there is no seam, so there is nothing for a service to
+	 * register into. Returning here rather than further in keeps that true as
+	 * Phase 1 fills this function: a service registered against a missing
+	 * package would not fatal now, it would fatal at the first request that
+	 * touched Seam::registry(). The notice is already wired at the bottom of
+	 * the plugin file.
+	 */
+	if ( ! function_exists( 'mhmuicore_register' ) ) {
+		return;
+	}
+
 	if ( ! mhmorderfinder_has_woocommerce() ) {
 		add_action( 'admin_notices', 'mhmorderfinder_render_missing_woocommerce_notice' );
 

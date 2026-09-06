@@ -65,36 +65,45 @@ CLAUDE.md
 !/vendor/mhm
 !/vendor/mhm/ui-core
 
+# 🔴 THE DEPENDENCY IS AN ALLOWLIST. Everything under the package is out; the
+# runtime paths are named back in. This is inverted from how it was first
+# written, and the reason is measured rather than theoretical.
+#
+# It began as a ban list: composer.json, .git, tests, .github, phpcs.xml. That
+# list was built from what shipped in a DIST install, and a dist install is the
+# easy case. An independent audit installed the package from SOURCE instead
+# (`composer require mhm/ui-core:dev-<branch>` - entirely realistic, this house
+# develops ui-core) and the builder shipped 62 files instead of 47. The fifteen
+# extra: .eslintrc.js, .gitattributes, .gitignore, .stylelintrc.json, CLAUDE.md
+# (a window card pointing at a private notebook), docker/, jest.config.js,
+# package-lock.json, phpunit-integration.xml and five src-react test files.
+#
+# None of them was on the ban list, because a ban list only ever holds what
+# somebody thought of - and what must not ship is precisely what nobody thought
+# of. The house law says exactly this; writing the ban list anyway is the
+# mistake it was written to prevent.
+#
+# So: to add something to the archive you must name it here. Forgetting leaves
+# a file OUT, which a test catches loudly, instead of letting one IN, which
+# nothing catches.
+
+/vendor/mhm/ui-core/*
+!/vendor/mhm/ui-core/bootstrap.php
+!/vendor/mhm/ui-core/register.php
+!/vendor/mhm/ui-core/LICENSE
+!/vendor/mhm/ui-core/src
+!/vendor/mhm/ui-core/src-react
+!/vendor/mhm/ui-core/assets
+
+# Carved back out of the allowed trees: no runtime path, and the first two
+# carry paid-tier vocabulary a reviewer greps for.
 /vendor/mhm/ui-core/src/Cli
 /vendor/mhm/ui-core/src/Seam/PurityScanner.php
 /vendor/mhm/ui-core/src-react/components/ProLock.jsx
 /vendor/mhm/ui-core/assets/react/pro.css
-/vendor/mhm/ui-core/README.md
-/vendor/mhm/ui-core/README-tr.md
 /vendor/mhm/ui-core/assets/README.md
-/vendor/mhm/ui-core/package.json
 
-# 🔴 The negation above hands back MORE than the four items below it.
-#
-# The bare names in the first block ("composer.json", ".git", "tests", ...)
-# match on any path component, so they already covered the dependency - and
-# then "!/vendor/mhm" re-included every one of them, because last match wins.
-# Measured 2026-09-06 by an independent audit: the package's own composer.json
-# was shipping.
-#
-# Harmless with a tagged constraint. NOT harmless with a branch one: Composer
-# then installs from source, vendor/mhm/ui-core/.git appears, and the bare
-# ".git" rule that would have caught it has been negated away - the whole
-# repository history would land in the release archive.
-#
-# bin/build-release.php refuses any ".git" path outright as a second defence,
-# because this file can be edited and that refusal cannot.
-/vendor/mhm/ui-core/composer.json
-/vendor/mhm/ui-core/composer.lock
-/vendor/mhm/ui-core/.git
-/vendor/mhm/ui-core/.github
-/vendor/mhm/ui-core/tests
-/vendor/mhm/ui-core/bin
-/vendor/mhm/ui-core/phpcs.xml
-/vendor/mhm/ui-core/phpunit.xml
-/vendor/mhm/ui-core/phpstan.neon
+# Test files live beside the source they cover, so no directory rule catches
+# them. Matched on any path component, deliberately.
+*.test.js
+*.test.jsx

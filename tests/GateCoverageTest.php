@@ -229,19 +229,55 @@ final class GateCoverageTest extends WP_UnitTestCase {
 	 * Turns red if: the probe template loses its guard.
 	 */
 	public function test_a_stray_probe_is_inert_when_requested_directly(): void {
-		$source = (string) file_get_contents( dirname( __DIR__ ) . '/bin/check-gate-coverage.php' );
+		/*
+		 * This used to grep the checker's source for "ABSPATH" and for
+		 * "register_shutdown_function". Both were claims about text, not
+		 * behaviour, and an independent audit measured the second one false:
+		 * the shutdown handler does NOT run on SIGINT or SIGTERM (exit 130 and
+		 * 143 leave the probes on disk; the container has no pcntl either). The
+		 * grep would have stayed green through that forever.
+		 *
+		 * So this asks the real question instead: run the planted template as a
+		 * standalone script, the way a web request would, and see whether it
+		 * produces anything. The guard's whole job is that it does not.
+		 */
+		$checker = dirname( __DIR__ ) . '/bin/check-gate-coverage.php';
+		$source  = (string) file_get_contents( $checker );
 
-		self::assertStringContainsString(
-			"defined( 'ABSPATH' )",
-			$source,
-			'The planted probe must carry an ABSPATH guard so a direct request does nothing.'
+		self::assertSame(
+			1,
+			preg_match( '/\$template\s*=\s*(".*?");\n/s', $source, $matches ),
+			'Could not find the probe template; this test can no longer measure it.'
 		);
 
+		// The template is a double-quoted PHP string literal in the source.
+		$template = eval( 'return ' . $matches[1] . ';' ); // phpcs:ignore Squiz.PHP.Eval.Discouraged -- test-only, reading our own literal.
+
 		self::assertStringContainsString(
-			'register_shutdown_function',
-			$source,
-			'Probe cleanup must also run when the script dies unexpectedly.'
+			"\$_GET['x']",
+			$template,
+			'The probe must still contain the defect, or the gate proves nothing.'
 		);
+
+		$stray = sys_get_temp_dir() . '/zz-stray-probe-' . getmypid() . '.php';
+		file_put_contents( $stray, $template );
+
+		$lines = array();
+		$code  = 0;
+
+		try {
+			// No ABSPATH defined: exactly what a direct HTTP request looks like.
+			exec( 'php ' . escapeshellarg( $stray ) . ' 2>&1', $lines, $code );
+		} finally {
+			unlink( $stray );
+		}
+
+		self::assertSame(
+			array(),
+			$lines,
+			'A stray probe produced output when run without ABSPATH; it is not inert.'
+		);
+		self::assertSame( 0, $code );
 	}
 
 	/**

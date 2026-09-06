@@ -251,17 +251,108 @@ final class ShippedSurfaceTest extends WP_UnitTestCase {
 		foreach ( $forbidden_inside_vendor as $path ) {
 			self::assertNotContains( $path, self::$entries, $path . ' must not ship.' );
 		}
+	}
 
-		foreach ( array( '.git', 'tests', '.github', 'phpcs.xml', 'phpunit.xml' ) as $shape ) {
-			$hits = array_values(
-				array_filter(
-					self::$entries,
-					static fn( string $e ): bool => str_contains( $e, '/' . $shape . '/' )
-						|| str_ends_with( $e, '/' . $shape )
-				)
+	/**
+	 * 🔴 The dependency's shipped set is an ALLOWLIST, proven with fixtures.
+	 *
+	 * The first version of this test banned .git, tests/, .github and friends by
+	 * name. An independent audit showed why that was worthless twice over.
+	 *
+	 * It was vacuous: a dist-installed package contains none of those shapes, so
+	 * five of its assertions could not go red no matter what .distignore said.
+	 * Absence proved nothing because absence was free.
+	 *
+	 * And it was incomplete, which is the deeper point. Measured by installing
+	 * ui-core from SOURCE instead of a tag - `composer require mhm/ui-core:dev-x`,
+	 * entirely realistic since this house develops the package - the builder
+	 * shipped 62 files instead of 47. The fifteen extra ones were .eslintrc.js,
+	 * .gitattributes, .gitignore, .stylelintrc.json, CLAUDE.md, docker/,
+	 * jest.config.js, package-lock.json, phpunit-integration.xml and five
+	 * src-react test files. Not one of them was on any ban list, because a ban
+	 * list only ever contains what somebody thought of.
+	 *
+	 * So the rule is inverted: everything under the package is excluded and six
+	 * runtime paths are named back in. This test plants the shapes a source
+	 * install would bring and asserts they stay out - measuring presence, not
+	 * absence - and checks the runtime paths still ship, so an over-tight
+	 * allowlist fails too.
+	 *
+	 * Turns red if: the allowlist inverts back to a ban list, or a runtime path
+	 * is dropped from it.
+	 */
+	public function test_only_runtime_paths_of_the_dependency_ship(): void {
+		$root    = dirname( __DIR__ );
+		$package = $root . '/vendor/mhm/ui-core';
+
+		// What a source install brings that a dist install does not.
+		$fixtures = array(
+			$package . '/CLAUDE.md'                      => "# window card\n",
+			$package . '/jest.config.js'                 => "module.exports = {};\n",
+			$package . '/.eslintrc.js'                   => "module.exports = {};\n",
+			$package . '/package-lock.json'              => "{}\n",
+			$package . '/phpunit-integration.xml'        => "<phpunit/>\n",
+			$package . '/tests/ZzFixtureTest.php'        => "<?php\n// fixture\n",
+			$package . '/docker/test/Dockerfile'         => "FROM php:8.2-cli\n",
+			$package . '/src-react/zz-fixture.test.js'   => "test('x', () => {});\n",
+		);
+
+		$created_dirs = array();
+
+		foreach ( $fixtures as $path => $contents ) {
+			$dir = dirname( $path );
+
+			if ( ! is_dir( $dir ) ) {
+				mkdir( $dir, 0777, true );
+				$created_dirs[] = $dir;
+			}
+
+			file_put_contents( $path, $contents );
+		}
+
+		try {
+			$lines = array();
+			$code  = 0;
+			exec(
+				'php ' . escapeshellarg( $root . '/bin/build-release.php' ) . ' --list-shipped 2>&1',
+				$lines,
+				$code
 			);
+		} finally {
+			foreach ( array_keys( $fixtures ) as $path ) {
+				if ( file_exists( $path ) ) {
+					unlink( $path );
+				}
+			}
+			foreach ( array_reverse( $created_dirs ) as $dir ) {
+				if ( is_dir( $dir ) ) {
+					rmdir( $dir );
+				}
+			}
+		}
 
-			self::assertSame( array(), $hits, "The archive contains {$shape} inside a dependency." );
+		self::assertSame( 0, $code, "The builder failed with fixtures present:\n" . implode( "\n", $lines ) );
+
+		foreach ( array_keys( $fixtures ) as $path ) {
+			$relative = str_replace( $root . '/', '', $path );
+
+			self::assertNotContains(
+				$relative,
+				$lines,
+				$relative . ' ships. The dependency rule is a ban list again.'
+			);
+		}
+
+		// Positive control: an allowlist tightened too far is also a defect.
+		foreach (
+			array(
+				'vendor/mhm/ui-core/bootstrap.php',
+				'vendor/mhm/ui-core/register.php',
+				'vendor/mhm/ui-core/src/Seam/SlotRegistry.php',
+				'vendor/mhm/ui-core/src-react/components/Widget.jsx',
+			) as $required
+		) {
+			self::assertContains( $required, $lines, $required . ' must still ship.' );
 		}
 	}
 

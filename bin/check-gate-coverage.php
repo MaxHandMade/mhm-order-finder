@@ -133,15 +133,41 @@ foreach ( $probes as $probe ) {
 	$planted[] = $probe;
 }
 
-register_shutdown_function(
-	static function () use ( &$planted ): void {
-		foreach ( $planted as $probe ) {
-			if ( file_exists( $probe ) ) {
-				unlink( $probe );
-			}
+$mhmorderfinder_sweep = static function () use ( &$planted ): void {
+	foreach ( $planted as $probe ) {
+		if ( file_exists( $probe ) ) {
+			unlink( $probe );
 		}
 	}
-);
+};
+
+/*
+ * Fatals and normal exits.
+ *
+ * 📌 NOT signals. Measured 2026-09-06: a SIGINT during the phpcs run exits 130
+ * and a SIGTERM exits 143, and in both cases the probes stay on disk - PHP does
+ * not route signals through the shutdown handler, and this container has no
+ * pcntl to install one. The best-effort block below covers environments that
+ * do have it; where it does not, the remaining defences carry the risk, and
+ * they were each measured: a stray probe is inert over HTTP (200, zero bytes),
+ * git ignores it, and both the builder and this script refuse to proceed while
+ * one exists.
+ */
+register_shutdown_function( $mhmorderfinder_sweep );
+
+if ( function_exists( 'pcntl_async_signals' ) && function_exists( 'pcntl_signal' ) ) {
+	pcntl_async_signals( true );
+
+	foreach ( array( SIGINT, SIGTERM, SIGHUP ) as $mhmorderfinder_signal ) {
+		pcntl_signal(
+			$mhmorderfinder_signal,
+			static function ( int $signal ) use ( $mhmorderfinder_sweep ): void {
+				$mhmorderfinder_sweep();
+				exit( 128 + $signal );
+			}
+		);
+	}
+}
 
 if ( count( $planted ) !== count( $probes ) ) {
 	foreach ( $planted as $probe ) {

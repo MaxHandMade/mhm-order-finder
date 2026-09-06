@@ -241,13 +241,27 @@ final class SeamContractTest extends WP_UnitTestCase {
 				$saw_code = true;
 			}
 
-			// Case-insensitive: mhmuicore_capabilities() would sail past a
-			// case-sensitive check while asking the forbidden question.
-			self::assertStringNotContainsStringIgnoringCase(
-				'capabilities',
-				$code,
-				sprintf( '%s asks whether a paid tier exists.', basename( $file ) )
-			);
+			/*
+			 * Structural, not lexical. A bare case-insensitive search for
+			 * "capabilities" would fire on $role->capabilities and on a REST
+			 * schema field - legitimate WordPress vocabulary that Phase 1's
+			 * admin code will certainly use. A probe that cries wolf teaches
+			 * people to silence it, so it names the three shapes that actually
+			 * ask the forbidden question.
+			 */
+			foreach (
+				array(
+					'Capabilities',            // the ui-core class.
+					'mhmuicore_capabilities',  // its functional accessor.
+					'has_fills',               // "did the paid tier fill this?" in other clothes.
+				) as $forbidden
+			) {
+				self::assertStringNotContainsString(
+					$forbidden,
+					$code,
+					sprintf( '%s asks whether a paid tier exists (%s).', basename( $file ), $forbidden )
+				);
+			}
 		}
 
 		// Positive control: the probe must still be able to SEE code, or its
@@ -259,19 +273,6 @@ final class SeamContractTest extends WP_UnitTestCase {
 			'The seam must not expose a capability accessor; see docs/faz-1/01-seam-contract-decision.md.'
 		);
 
-		/*
-		 * has_fills() is the same question in different clothes: "is anything
-		 * from the paid tier present here?". The ban is structural, not
-		 * lexical, so the free core must not call that either. The test suite
-		 * may - it is asserting the seam's shape, not branching on a tier.
-		 */
-		foreach ( $files as $file ) {
-			self::assertStringNotContainsString(
-				'has_fills',
-				self::code_without_comments( $file ),
-				sprintf( '%s branches on whether a paid tier filled a slot.', basename( $file ) )
-			);
-		}
 	}
 
 	/**

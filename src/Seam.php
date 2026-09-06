@@ -10,6 +10,7 @@ declare(strict_types=1);
 namespace MHM\OrderFinder;
 
 use MHMUiCore\Seam\SlotRegistry;
+use RuntimeException;
 
 /**
  * The extension points PRD 9.4 publishes, declared in one place, up front.
@@ -90,6 +91,26 @@ final class Seam {
 	 */
 	public static function registry(): SlotRegistry {
 		if ( null === self::$registry ) {
+			/*
+			 * A Pro add-on that does NOT bundle ui-core gets SlotRegistry only
+			 * once THIS plugin's register.php has run. Plugin files sort with
+			 * "mhm-order-finder-pro/" before "mhm-order-finder/", so at
+			 * plugins_loaded priority 0 that has not happened yet, and the
+			 * `new` below would fatal with "Class not found" - a message that
+			 * says nothing about what to do.
+			 *
+			 * It still fatals. But it fatals saying which line of the contract
+			 * was broken, on the add-on author's first activation rather than
+			 * in a support ticket. Loading ui-core from here instead would
+			 * defeat the version arbitration the whole loader exists for.
+			 */
+			if ( ! class_exists( SlotRegistry::class ) ) {
+				throw new RuntimeException(
+					'mhm/ui-core has not booted yet. Fill the seam at plugins_loaded priority 1 or later: '
+					. 'the package boots at priority 0, and an add-on loaded before this plugin runs first at equal priority.'
+				);
+			}
+
 			// No infix: see the class docblock.
 			$registry = new SlotRegistry( 'mhmorderfinder' );
 
