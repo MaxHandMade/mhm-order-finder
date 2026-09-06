@@ -79,3 +79,53 @@ function mhmorderfinder_manually_load_plugin(): void
 tests_add_filter('muplugins_loaded', 'mhmorderfinder_manually_load_plugin');
 
 require "{$_tests_dir}/includes/bootstrap.php";
+
+/*
+ * Storage mode, chosen by MHMORDERFINDER_HPOS.
+ *
+ * WooCommerce stores orders two ways and they do not behave alike: Phase 0A
+ * measured legacy finding nothing in six of eight searches while HPOS matched
+ * three. Every behavioural claim this plugin makes is a claim about BOTH, so
+ * the suite has to be able to run as either. Before this block it could not -
+ * `custom_orders_table` appeared nowhere in tests/, bin/ or CI - and the HPOS
+ * branch of every query would have shipped unexercised.
+ *
+ * 🔴 AFTER the test bootstrap, and BEFORE any order exists. Phase 0A measured
+ * why the order matters (04-storage-parity.md §1): enabling HPOS on an install
+ * that already has orders throws on the pending sync. A fresh test database has
+ * nothing to sync, so the safe sequence is create tables, set options, then let
+ * the suite create its orders.
+ *
+ * tests/StorageModeTest.php is the guard: it asserts WooCommerce reports the
+ * mode that was requested AND that an order really lands in wc_orders. Without
+ * it, a two-mode matrix could run legacy twice and stay green in both legs.
+ */
+if ('1' === getenv('MHMORDERFINDER_HPOS')) {
+	$_sync = '\Automattic\WooCommerce\Internal\DataStores\Orders\DataSynchronizer';
+	$_ctrl = '\Automattic\WooCommerce\Internal\DataStores\Orders\CustomOrdersTableController';
+
+	if (function_exists('wc_get_container') && class_exists($_sync)) {
+		wc_get_container()->get($_sync)->create_database_tables();
+	}
+
+	update_option('woocommerce_custom_orders_table_enabled', 'yes');
+
+	/*
+	 * Sync stays off on purpose. The parity this plugin owes is between the two
+	 * storage modes, not between a mode and its mirror; leaving sync on would
+	 * also make every write pay for a second table.
+	 */
+	update_option('woocommerce_custom_orders_table_data_sync_enabled', 'no');
+
+	/*
+	 * No further nudging is needed, and that is worth writing down because the
+	 * obvious guess is wrong: CustomOrdersTableController has no show_feature()
+	 * in WooCommerce 11 (measured - the method list has add_feature_definition
+	 * and get_orders_data_store, not show_feature). The controller reads the
+	 * option through custom_orders_table_usage_is_enabled() on every call, so
+	 * setting it is enough and the data store follows.
+	 *
+	 * StorageModeTest's second assertion is what proves that rather than
+	 * assuming it: it writes an order and looks for the row in wc_orders.
+	 */
+}
