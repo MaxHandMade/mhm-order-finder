@@ -29,7 +29,7 @@ jobs:
     name: phpcs (WPCS)
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - uses: shivammathur/setup-php@v2
         with:
@@ -71,7 +71,7 @@ jobs:
     name: phpstan (level 0 + full)
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - uses: shivammathur/setup-php@v2
         with:
@@ -92,15 +92,15 @@ jobs:
       - run: composer run phpstan
 
   phpunit:
-    name: phpunit (PHP ${{ matrix.php }}, WC ${{ matrix.woocommerce }}, ${{ matrix.db_image }})
-    runs-on: ubuntu-latest
+    name: phpunit (PHP ${{ matrix.php }}, WC ${{ matrix.woocommerce }}, ${{ matrix.db_image }}${{ matrix.os && format(', {0}', matrix.os) || '' }})
+    runs-on: ${{ matrix.os || 'ubuntu-latest' }}
     strategy:
       fail-fast: false
       matrix:
         # Written out in full rather than as a cross product. The MySQL leg is a
         # single combination, not another dimension, and `include` against a
         # cross product has surprising merge rules - an explicit list says
-        # exactly which seven jobs run and nothing has to be inferred.
+        # exactly which eight jobs run and nothing has to be inferred.
         #
         # PHP: the all-minimum corner (8.2) and the all-current one (8.4) both
         # matter; 8.3 is in because it is the single most common PHP version in
@@ -110,7 +110,7 @@ jobs:
         # claim that is only written down and never executed is not a claim.
         #
         # MariaDB 10.11 matches the local stack, which is the floor we support
-        # (10.6 lost community support on 2026-07-06). The single MySQL 8.0 leg
+        # (10.6 lost community support on 2026-07-06). The single MySQL leg
         # is an EARLY WARNING, not coverage: about 40% of WordPress installs run
         # MySQL, and expressions MariaDB accepts can return false on MySQL
         # without raising an error. Finding that in Phase 1 is cheap; finding it
@@ -123,7 +123,13 @@ jobs:
           - { php: '8.3', woocommerce: '11.0.1', db_image: 'mariadb:10.11', db_ping: 'mariadb-admin' }
           - { php: '8.4', woocommerce: '10.8.0', db_image: 'mariadb:10.11', db_ping: 'mariadb-admin' }
           - { php: '8.4', woocommerce: '11.0.1', db_image: 'mariadb:10.11', db_ping: 'mariadb-admin' }
-          - { php: '8.2', woocommerce: '11.0.1', db_image: 'mysql:8.0',     db_ping: 'mysqladmin' }
+          # MySQL 8.0 reached end of life on 2026-04-30; 8.4 is the current LTS.
+          - { php: '8.2', woocommerce: '11.0.1', db_image: 'mysql:8.4',     db_ping: 'mysqladmin' }
+          # ubuntu-latest moves to 26.04 between 2026-10-19 and 2026-11-19
+          # (actions/runner-images#14748). A standing canary on the all-minimum
+          # corner; it covers this job only. Remove it once ubuntu-latest
+          # resolves to 26.04 -- from then on it duplicates the first entry.
+          - { php: '8.2', woocommerce: '10.8.0', db_image: 'mariadb:10.11', db_ping: 'mariadb-admin', os: 'ubuntu-26.04' }
 
     services:
       db:
@@ -139,7 +145,7 @@ jobs:
           --health-retries=20
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - uses: shivammathur/setup-php@v2
         with:
