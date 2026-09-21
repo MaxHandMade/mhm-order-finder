@@ -27,7 +27,7 @@ permissions:
 jobs:
   phpcs:
     name: phpcs (WPCS)
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     steps:
       - uses: actions/checkout@v7
 
@@ -69,7 +69,7 @@ jobs:
 
   phpstan:
     name: phpstan (level 0 + full)
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     steps:
       - uses: actions/checkout@v7
 
@@ -93,7 +93,7 @@ jobs:
 
   phpunit:
     name: phpunit (PHP ${{ matrix.php }}, WC ${{ matrix.woocommerce }}, ${{ matrix.db_image }}${{ matrix.os && format(', {0}', matrix.os) || '' }})
-    runs-on: ${{ matrix.os || 'ubuntu-latest' }}
+    runs-on: ubuntu-26.04
     strategy:
       fail-fast: false
       matrix:
