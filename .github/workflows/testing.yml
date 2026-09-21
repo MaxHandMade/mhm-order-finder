@@ -123,7 +123,7 @@ jobs:
           - { php: '8.3', woocommerce: '11.0.1', db_image: 'mariadb:10.11', db_ping: 'mariadb-admin' }
           - { php: '8.4', woocommerce: '10.8.0', db_image: 'mariadb:10.11', db_ping: 'mariadb-admin' }
           - { php: '8.4', woocommerce: '11.0.1', db_image: 'mariadb:10.11', db_ping: 'mariadb-admin' }
-          # MySQL 8.0 reached end of life on 2026-04-30; 8.4 is the current LTS.
+          # MySQL 8.0 reached end of life on 2026-04-30; 8.4 is the LTS most hosts run; 9.7 LTS shipped 2026-04-21.
           - { php: '8.2', woocommerce: '11.0.1', db_image: 'mysql:8.4',     db_ping: 'mysqladmin' }
           # ubuntu-latest moves to 26.04 between 2026-10-19 and 2026-11-19
           # (actions/runner-images#14748). Measured once for EVERY job on
