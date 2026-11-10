@@ -35,6 +35,8 @@ on:
     # Mondays 05:41 UTC -- off the hour, when scheduled runs queue less.
     - cron: '41 5 * * 1'
   workflow_dispatch:
+  push: # TEMP: one proof run on this branch; reverted before merge
+    branches: [ ci/trunk-canary ]
 
 permissions:
   contents: read
