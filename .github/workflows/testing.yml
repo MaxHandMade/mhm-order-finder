@@ -100,7 +100,7 @@ jobs:
         # Written out in full rather than as a cross product. The MySQL leg is a
         # single combination, not another dimension, and `include` against a
         # cross product has surprising merge rules - an explicit list says
-        # exactly which eight jobs run and nothing has to be inferred.
+        # exactly which seven jobs run and nothing has to be inferred.
         #
         # PHP: the all-minimum corner (8.2) and the all-current one (8.4) both
         # matter; 8.3 is in because it is the single most common PHP version in
@@ -125,13 +125,9 @@ jobs:
           - { php: '8.4', woocommerce: '11.0.1', db_image: 'mariadb:10.11', db_ping: 'mariadb-admin' }
           # MySQL 8.0 reached end of life on 2026-04-30; 8.4 is the LTS most hosts run; 9.7 LTS shipped 2026-04-21.
           - { php: '8.2', woocommerce: '11.0.1', db_image: 'mysql:8.4',     db_ping: 'mysqladmin' }
-          # ubuntu-latest moves to 26.04 between 2026-10-19 and 2026-11-19
-          # (actions/runner-images#14748). Measured once for EVERY job on
-          # ubuntu-26.04, all green: run 35657983828 (2026-09-22). A standing
-          # canary on the all-minimum
-          # corner; it covers this job only. Remove it once ubuntu-latest
-          # resolves to 26.04 -- from then on it duplicates the first entry.
-          - { php: '8.2', woocommerce: '10.8.0', db_image: 'mariadb:10.11', db_ping: 'mariadb-admin', os: 'ubuntu-26.04' }
+          # The ubuntu-26.04 row was removed 2026-11-10: ubuntu-latest now resolves
+          # to 26.04 (measured: "Image: ubuntu-26.04", 26.04.1), so it duplicated
+          # the first entry, as its own comment anticipated.
 
     services:
       db:
