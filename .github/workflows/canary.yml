@@ -1,0 +1,107 @@
+name: WP trunk canary
+
+# Shared MHM test floor, item 4 (2026-11-10): a weekly run of the PHPUnit suite
+# against WordPress trunk, so a core change that breaks this plugin is seen
+# here before the next WordPress release reaches shops.
+#
+# 🔴 Three properties are the point of this file. Do not "tidy" them away:
+#
+#  1. Schedule + manual dispatch ONLY. Trunk moves under every commit; on a
+#     pull request a red canary would block work for a defect that is not in
+#     the change being reviewed.
+#  2. NO `continue-on-error`. At job level that flag reports the run as
+#     `success`, and GitHub sends no failure email for a successful run, so a
+#     canary carrying it can never be heard. A red canary is the message.
+#  3. The installed core is verified to BE trunk (the "Verify" step): unless
+#     wp-includes/version.php carries a pre-release suffix the job is red. A
+#     download that resolved to a release would otherwise pass while testing
+#     nothing new.
+#
+# Only WordPress moves here. WooCommerce stays pinned (testing.yml's rule: a
+# moving dependency turns a red run into archaeology), on the newest version
+# the matrix already covers.
+#
+# GitHub-hosted on purpose: a scheduled run must work while the local runner
+# machine is off (mhm-ci-runner README). One job a week stays inside the free
+# minutes.
+#
+# Known silent stop: GitHub disables scheduled workflows in a repository with
+# no activity for 60 days, and this repository can sit untouched that long.
+# The run history going quiet is the symptom; re-enable under Actions →
+# "WP trunk canary".
+
+on:
+  schedule:
+    # Mondays 05:41 UTC -- off the hour, when scheduled runs queue less.
+    - cron: '41 5 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  trunk:
+    name: phpunit (PHP 8.4, WP trunk, WC 11.0.1, mariadb:10.11)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    services:
+      db:
+        image: mariadb:10.11
+        env:
+          MYSQL_ROOT_PASSWORD: root
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mariadb-admin ping -h localhost -uroot -proot"
+          --health-interval=5s
+          --health-timeout=3s
+          --health-retries=20
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          coverage: none
+          tools: composer
+          extensions: mysqli
+
+      - name: Install dependencies
+        run: composer install --no-interaction --no-progress --prefer-dist
+
+      - name: Install subversion
+        run: sudo apt-get update && sudo apt-get install -y subversion
+
+      - name: Install WordPress trunk + test suite
+        run: bash bin/install-wp-tests.sh wordpress_test root root 127.0.0.1:3306 trunk
+
+      - name: Verify the installed core IS trunk
+        run: |
+          v=$(sed -n "s/^\$wp_version[[:space:]]*=[[:space:]]*'\([^']*\)'.*/\1/p" /tmp/wordpress/wp-includes/version.php)
+          echo "installed core: ${v:-<unreadable>}"
+          test -f /tmp/wordpress-tests-lib/includes/functions.php
+          test -f /tmp/wordpress-tests-lib/includes/bootstrap.php
+          [[ "$v" =~ -(alpha|beta|RC) ]] || { echo "::error::installed core '$v' is not a pre-release build; the canary would test nothing new"; exit 1; }
+
+      - name: Install WooCommerce 11.0.1 next to the plugin
+        run: |
+          mkdir -p /tmp/wordpress/wp-content/plugins
+          curl -sSL -o /tmp/woocommerce.zip https://downloads.wordpress.org/plugin/woocommerce.11.0.1.zip
+          unzip -q /tmp/woocommerce.zip -d /tmp/wordpress/wp-content/plugins
+          got=$(grep -m1 "^ \* Version:" /tmp/wordpress/wp-content/plugins/woocommerce/woocommerce.php | awk '{print $3}')
+          echo "requested=11.0.1 got=$got"
+          test "$got" = "11.0.1"
+
+      - name: Place the plugin beside WooCommerce
+        run: |
+          mkdir -p /tmp/wordpress/wp-content/plugins/mhm-order-finder
+          cp -r "$GITHUB_WORKSPACE"/. /tmp/wordpress/wp-content/plugins/mhm-order-finder/
+
+      - name: Run the suite
+        working-directory: /tmp/wordpress/wp-content/plugins/mhm-order-finder
+        env:
+          WP_TESTS_DIR: /tmp/wordpress-tests-lib
+          WP_CORE_DIR: /tmp/wordpress
+        run: composer run test
