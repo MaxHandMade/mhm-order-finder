@@ -398,9 +398,11 @@ final class ShippedSurfaceTest extends WP_UnitTestCase {
 		 *
 		 * 57 -> 61 on 2026-12-08: Phase 1B Task 7 added src/Search/SortKey.php,
 		 * MatchedOrder.php, ResultSorter.php and Cursor.php.
+		 *
+		 * 61 -> 62 on 2026-12-08: Phase 1B Task 8 added src/Search/SearchService.php.
 		 */
 		self::assertCount(
-			61,
+			62,
 			self::$entries,
 			"The shipped surface changed. Run: php bin/build-release.php --list-shipped\n"
 			. "Decide whether each new entry belongs in a release before updating this count."
