@@ -384,9 +384,12 @@ final class ShippedSurfaceTest extends WP_UnitTestCase {
 		 *
 		 * 47 -> 48 on 2026-12-08: readme.txt added for WordPress.org
 		 * distribution (AGENTS.md and GEMINI.md excluded in .distignore).
+		 *
+		 * 48 -> 52 on 2026-12-08: Phase 1B Tasks 2-3 added src/Search/
+		 * Normalizer.php, Field.php, FieldRegistry.php and Query.php.
 		 */
 		self::assertCount(
-			48,
+			52,
 			self::$entries,
 			"The shipped surface changed. Run: php bin/build-release.php --list-shipped\n"
 			. "Decide whether each new entry belongs in a release before updating this count."
