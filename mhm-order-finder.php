@@ -219,10 +219,7 @@ function mhmorderfinder_bootstrap(): void {
 		return;
 	}
 
-	/*
-	 * Phase 1 registers services here. Intentionally empty until the
-	 * Phase 0A exit report is approved.
-	 */
+	\MHM\OrderFinder\Search\ShadowIndex::hook();
 }
 add_action( 'plugins_loaded', 'mhmorderfinder_bootstrap' );
 

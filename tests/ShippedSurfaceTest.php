@@ -387,9 +387,11 @@ final class ShippedSurfaceTest extends WP_UnitTestCase {
 		 *
 		 * 48 -> 52 on 2026-12-08: Phase 1B Tasks 2-3 added src/Search/
 		 * Normalizer.php, Field.php, FieldRegistry.php and Query.php.
+		 *
+		 * 52 -> 53 on 2026-12-08: Phase 1B Task 4 added src/Search/ShadowIndex.php.
 		 */
 		self::assertCount(
-			52,
+			53,
 			self::$entries,
 			"The shipped surface changed. Run: php bin/build-release.php --list-shipped\n"
 			. "Decide whether each new entry belongs in a release before updating this count."
