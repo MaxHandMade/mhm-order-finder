@@ -53,6 +53,9 @@ if ( ! function_exists( 'mhmorderfinder_uninstall' ) ) {
 				);
 			}
 		}
+
+		wp_clear_scheduled_hook( 'mhmorderfinder_backfill' );
+		delete_metadata( 'user', 0, '_mhmorderfinder_dismissed_company_notice', '', true );
 	}
 }
 

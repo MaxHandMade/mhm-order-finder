@@ -125,6 +125,20 @@
 	</rule>
 
 	<!--
+	WooCommerce capabilities used by this WooCommerce extension. Registering
+	them keeps WordPress.WP.Capabilities active so typos still warn.
+	-->
+	<rule ref="WordPress.WP.Capabilities">
+		<properties>
+			<property name="custom_capabilities" type="array">
+				<element value="manage_woocommerce"/>
+				<element value="edit_shop_orders"/>
+				<element value="read_shop_order"/>
+			</property>
+		</properties>
+	</rule>
+
+	<!--
 	Prefix lock. WordPress.org rejects plugins whose globals can collide.
 
 	SINGLE TOKEN, NO INTERNAL SEPARATOR. The directory's tool splits a prefix at

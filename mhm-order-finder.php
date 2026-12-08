@@ -220,6 +220,8 @@ function mhmorderfinder_bootstrap(): void {
 	}
 
 	\MHM\OrderFinder\Search\ShadowIndex::hook();
+	\MHM\OrderFinder\Search\Backfill::hook();
+	\MHM\OrderFinder\Search\CompanyFieldNotice::hook();
 }
 add_action( 'plugins_loaded', 'mhmorderfinder_bootstrap' );
 
