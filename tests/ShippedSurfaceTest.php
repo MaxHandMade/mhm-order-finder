@@ -111,6 +111,7 @@ final class ShippedSurfaceTest extends WP_UnitTestCase {
 		self::assertNotEmpty( self::$entries, 'The archive contains nothing under mhm-order-finder/.' );
 		self::assertDirectoryExists( self::$tree );
 		self::assertFileExists( self::$tree . '/mhm-order-finder.php' );
+		self::assertFileExists( self::$tree . '/readme.txt' );
 	}
 
 	/**
@@ -216,6 +217,8 @@ final class ShippedSurfaceTest extends WP_UnitTestCase {
 			'.distignore',
 			'.gitignore',
 			'CLAUDE.md',
+			'AGENTS.md',
+			'GEMINI.md',
 			'README.md',
 		);
 
@@ -378,9 +381,12 @@ final class ShippedSurfaceTest extends WP_UnitTestCase {
 		 * 48 -> 47 on 2026-09-06: vendor/mhm/ui-core/composer.json stopped
 		 * shipping once the vendor negation was stopped from resurrecting the
 		 * bare exclusions above it. Said out loud, which is the point.
+		 *
+		 * 47 -> 48 on 2026-12-08: readme.txt added for WordPress.org
+		 * distribution (AGENTS.md and GEMINI.md excluded in .distignore).
 		 */
 		self::assertCount(
-			47,
+			48,
 			self::$entries,
 			"The shipped surface changed. Run: php bin/build-release.php --list-shipped\n"
 			. "Decide whether each new entry belongs in a release before updating this count."

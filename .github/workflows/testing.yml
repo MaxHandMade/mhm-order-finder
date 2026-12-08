@@ -92,15 +92,16 @@ jobs:
       - run: composer run phpstan
 
   phpunit:
-    name: phpunit (PHP ${{ matrix.php }}, WC ${{ matrix.woocommerce }}, ${{ matrix.db_image }}${{ matrix.os && format(', {0}', matrix.os) || '' }})
+    name: phpunit (PHP ${{ matrix.php }}, WC ${{ matrix.woocommerce }}, ${{ matrix.db_image }}, ${{ matrix.hpos == '1' && 'HPOS' || 'legacy' }}${{ matrix.os && format(', {0}', matrix.os) || '' }})
     runs-on: ${{ matrix.os || 'ubuntu-latest' }}
     strategy:
       fail-fast: false
       matrix:
-        # Written out in full rather than as a cross product. The MySQL leg is a
-        # single combination, not another dimension, and `include` against a
-        # cross product has surprising merge rules - an explicit list says
-        # exactly which seven jobs run and nothing has to be inferred.
+        # Written out in full rather than as a cross product. The MySQL leg and
+        # the two HPOS legs are targeted combinations, not full extra dimensions,
+        # and `include` against a cross product has surprising merge rules - an
+        # explicit list says exactly which nine jobs run and nothing has to be
+        # inferred.
         #
         # PHP: the all-minimum corner (8.2) and the all-current one (8.4) both
         # matter; 8.3 is in because it is the single most common PHP version in
@@ -108,6 +109,11 @@ jobs:
         #
         # WooCommerce: 10.8.0 is the declared minimum. A backwards-compatibility
         # claim that is only written down and never executed is not a claim.
+        #
+        # Storage mode: two HPOS legs cover both corners (PHP 8.2 + WC 11.0.1 and
+        # PHP 8.4 + WC 10.8.0) without doubling the whole matrix. Every leg passes
+        # MHMORDERFINDER_HPOS explicitly ('0' or '1') so StorageModeTest asserts
+        # the requested mode on every job instead of skipping on legacy.
         #
         # MariaDB 10.11 matches the local stack, which is the floor we support
         # (10.6 lost community support on 2026-07-06). The single MySQL leg
@@ -123,6 +129,9 @@ jobs:
           - { php: '8.3', woocommerce: '11.0.1', db_image: 'mariadb:10.11', db_ping: 'mariadb-admin' }
           - { php: '8.4', woocommerce: '10.8.0', db_image: 'mariadb:10.11', db_ping: 'mariadb-admin' }
           - { php: '8.4', woocommerce: '11.0.1', db_image: 'mariadb:10.11', db_ping: 'mariadb-admin' }
+          # HPOS legs: both PHP/WC corners (Phase 1B Task 1).
+          - { php: '8.2', woocommerce: '11.0.1', db_image: 'mariadb:10.11', db_ping: 'mariadb-admin', hpos: '1' }
+          - { php: '8.4', woocommerce: '10.8.0', db_image: 'mariadb:10.11', db_ping: 'mariadb-admin', hpos: '1' }
           # MySQL 8.0 reached end of life on 2026-04-30; 8.4 is the LTS most hosts run; 9.7 LTS shipped 2026-04-21.
           - { php: '8.2', woocommerce: '11.0.1', db_image: 'mysql:8.4',     db_ping: 'mysqladmin' }
           # The ubuntu-26.04 row was removed 2026-11-10: ubuntu-latest now resolves
@@ -220,11 +229,12 @@ jobs:
           esac
 
       - name: Announce what this gate checks
-        run: echo "Gate:phpunit - scaffold contracts on PHP ${{ matrix.php }} + WooCommerce ${{ matrix.woocommerce }} + ${{ matrix.db_image }} (HPOS declaration, dependency check, version parity, no premature REST routes)."
+        run: echo "Gate:phpunit - contracts on PHP ${{ matrix.php }} + WooCommerce ${{ matrix.woocommerce }} + ${{ matrix.db_image }} (${{ matrix.hpos == '1' && 'HPOS' || 'legacy' }})."
 
       - name: Run the suite
         working-directory: /tmp/wordpress/wp-content/plugins/mhm-order-finder
         env:
           WP_TESTS_DIR: /tmp/wordpress-tests-lib
           WP_CORE_DIR: /tmp/wordpress
+          MHMORDERFINDER_HPOS: ${{ matrix.hpos || '0' }}
         run: composer run test
