@@ -170,5 +170,65 @@ final class SearchServiceTest extends WP_UnitTestCase {
 		self::assertSame( array(), $result['rows'] );
 		self::assertNull( $result['next_cursor'] );
 		self::assertFalse( $result['has_more'] );
+		self::assertFalse( $result['ceiling_reached'] );
+	}
+
+	/**
+	 * Decision 07 #1: SearchService reports ceiling_reached=true whenever any
+	 * field hits the candidate ceiling, and false when below it.
+	 *
+	 * Turns red if: ceiling_reached is hardcoded to false.
+	 */
+	public function test_ceiling_reached_flag_reflects_candidate_truncation(): void {
+		for ( $i = 1; $i <= 5; $i++ ) {
+			$order = new WC_Order();
+			$order->set_billing_company( 'MHMTEST-CeilingFlag Ltd' );
+			$order->set_date_created( gmdate( 'Y-m-d H:i:s', 1_771_000_000 + ( $i * 3600 ) ) );
+			$order->save();
+		}
+
+		$truncated = ( new SearchService( null, null, 3 ) )->search( 'MHMTEST-CeilingFlag' );
+		self::assertTrue( $truncated['ceiling_reached'] );
+		self::assertCount( 3, $truncated['rows'] );
+
+		$complete = ( new SearchService( null, null, 20 ) )->search( 'MHMTEST-CeilingFlag' );
+		self::assertFalse( $complete['ceiling_reached'] );
+		self::assertCount( 5, $complete['rows'] );
+	}
+
+	/**
+	 * Object-level access filtering runs before page slicing so denied orders
+	 * never leak, page size stays full, and pagination remains stable.
+	 */
+	public function test_can_view_predicate_filters_unauthorized_orders_without_breaking_pagination(): void {
+		$ids = array();
+
+		for ( $i = 1; $i <= 5; $i++ ) {
+			$order = new WC_Order();
+			$order->set_billing_company( 'MHMTEST-CanView Ltd' );
+			$order->set_date_created( gmdate( 'Y-m-d H:i:s', 1_772_000_000 + ( $i * 3600 ) ) );
+			$order->save();
+			$ids[] = $order->get_id();
+		}
+
+		// Deny the 2nd newest order ($ids[3]).
+		$denied_id = $ids[3];
+		$can_view  = static fn( int $order_id ): bool => $order_id !== $denied_id;
+		$service   = new SearchService();
+
+		$page_1 = $service->search( 'MHMTEST-CanView', null, 2, $can_view );
+		$page_2 = $service->search( 'MHMTEST-CanView', $page_1['next_cursor'], 2, $can_view );
+
+		$seen = array_merge(
+			array_map( static fn( MatchedOrder $r ): int => $r->order_id(), $page_1['rows'] ),
+			array_map( static fn( MatchedOrder $r ): int => $r->order_id(), $page_2['rows'] )
+		);
+
+		self::assertCount( 2, $page_1['rows'] );
+		self::assertTrue( $page_1['has_more'] );
+		self::assertCount( 2, $page_2['rows'] );
+		self::assertFalse( $page_2['has_more'] );
+		self::assertNotContains( $denied_id, $seen );
+		self::assertSame( array( $ids[4], $ids[2], $ids[1], $ids[0] ), $seen );
 	}
 }

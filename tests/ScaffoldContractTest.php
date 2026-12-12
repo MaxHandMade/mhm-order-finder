@@ -156,17 +156,13 @@ class ScaffoldContractTest extends WP_UnitTestCase
 	}
 
 	/**
-	 * The scaffold must not register any REST routes yet.
+	 * Pin the exact Lite 1.0 REST surface introduced in Phase 1C.
 	 *
-	 * The PRD forbids locking in production architecture before the Phase 0A
-	 * exit report is approved. This is the negative control for that rule: it
-	 * turns red the moment someone adds a route ahead of the gate, which is
-	 * exactly when nobody is looking for it.
-	 *
-	 * When Phase 1 legitimately adds routes, this test is REPLACED by
-	 * assertions on those routes - not deleted quietly.
+	 * Replaces the Phase 0A "no routes before approval" guard now that Phase 0A
+	 * (2026-09-05) and Phase 1C (2026-12-12, Decision 07) are approved. Any new
+	 * route (or write method on Lite) fails this test loudly until reviewed.
 	 */
-	public function test_no_rest_routes_are_registered_before_phase_one(): void
+	public function test_only_the_approved_phase_1c_rest_routes_are_registered(): void
 	{
 		do_action('rest_api_init');
 
@@ -177,9 +173,20 @@ class ScaffoldContractTest extends WP_UnitTestCase
 		);
 
 		$this->assertSame(
-			array(),
+			array(
+				'/mhm-order-finder/v1',
+				'/mhm-order-finder/v1/orders/search',
+				'/mhm-order-finder/v1/orders/(?P<id>[1-9][0-9]*)',
+			),
 			array_values($ours),
-			'A REST route exists before the Phase 0A exit gate was approved.'
+			'The registered REST surface changed outside the approved Phase 1C contract.'
 		);
+
+		// Search accepts POST only; detail accepts GET only (Lite 1.0 is read-only).
+		$search_methods = $routes['/mhm-order-finder/v1/orders/search'][0]['methods'] ?? array();
+		$detail_methods = $routes['/mhm-order-finder/v1/orders/(?P<id>[1-9][0-9]*)'][0]['methods'] ?? array();
+
+		$this->assertSame(array('POST' => true), $search_methods, 'Search route must accept POST only.');
+		$this->assertSame(array('GET' => true), $detail_methods, 'Detail route must accept GET only.');
 	}
 }

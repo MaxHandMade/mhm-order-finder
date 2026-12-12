@@ -10,9 +10,10 @@ declare(strict_types=1);
 namespace MHM\OrderFinder\Search;
 
 /**
- * Coordinates the Phase 1B search pipeline:
- *   Query (gate) -> OrderRepository (HPOS/legacy) -> ResultSorter (dedupe/sort)
- *   -> Cursor (keyset pagination) -> bounded page slice.
+ * Coordinates the search pipeline:
+ *   Query (gate) -> OrderRepository / Field finder -> ResultSorter (dedupe/sort)
+ *   -> Cursor (keyset pagination) -> optional object-level access filter
+ *   -> bounded page slice.
  *
  * Terms that fail the Query gate return immediately with zero database queries.
  */
@@ -43,16 +44,23 @@ final class SearchService {
 	/**
 	 * Search allowlisted fields for $term with keyset pagination.
 	 *
-	 * @param string      $term   Raw user search term.
-	 * @param string|null $cursor Opaque cursor token from the previous page.
-	 * @param int         $limit  Requested page size (clamped to 1..MAX_PAGE_SIZE).
-	 * @return array{rows: list<MatchedOrder>, next_cursor: ?string, has_more: bool}
+	 * @param string                   $term     Raw user search term.
+	 * @param string|null              $cursor   Opaque cursor token from the previous page.
+	 * @param int                      $limit    Requested page size (clamped to 1..MAX_PAGE_SIZE).
+	 * @param (callable(int): bool)|null $can_view Optional object-level order visibility predicate.
+	 * @return array{rows: list<MatchedOrder>, next_cursor: ?string, has_more: bool, ceiling_reached: bool}
 	 */
-	public function search( string $term, ?string $cursor = null, int $limit = self::PAGE_SIZE ): array {
+	public function search(
+		string $term,
+		?string $cursor = null,
+		int $limit = self::PAGE_SIZE,
+		?callable $can_view = null
+	): array {
 		$empty = array(
-			'rows'        => array(),
-			'next_cursor' => null,
-			'has_more'    => false,
+			'rows'            => array(),
+			'next_cursor'     => null,
+			'has_more'        => false,
+			'ceiling_reached' => false,
 		);
 
 		$query = Query::for( $term, $this->registry );
@@ -70,8 +78,9 @@ final class SearchService {
 			}
 		}
 
-		$page_size = max( 1, min( $limit, self::MAX_PAGE_SIZE ) );
-		$by_field  = array();
+		$page_size       = max( 1, min( $limit, self::MAX_PAGE_SIZE ) );
+		$by_field        = array();
+		$ceiling_reached = false;
 
 		foreach ( $query->searchable() as $field_name => $normalized_value ) {
 			$field = $this->registry->field( $field_name );
@@ -80,12 +89,24 @@ final class SearchService {
 				continue;
 			}
 
-			$by_field[ $field_name ] = $this->repository->find(
-				$field_name,
-				$normalized_value,
-				$field->is_partial(),
-				$this->candidate_ceiling
-			);
+			$finder = $field->finder();
+
+			if ( null !== $finder ) {
+				$candidates = $finder( $normalized_value, $field->is_partial(), $this->candidate_ceiling );
+			} else {
+				$candidates = $this->repository->find(
+					$field_name,
+					$normalized_value,
+					$field->is_partial(),
+					$this->candidate_ceiling
+				);
+			}
+
+			if ( count( $candidates ) >= $this->candidate_ceiling ) {
+				$ceiling_reached = true;
+			}
+
+			$by_field[ $field_name ] = $candidates;
 		}
 
 		$merged = ResultSorter::merge( $by_field, $this->registry );
@@ -99,14 +120,24 @@ final class SearchService {
 			);
 		}
 
+		if ( null !== $can_view ) {
+			$merged = array_values(
+				array_filter(
+					$merged,
+					static fn( MatchedOrder $row ): bool => (bool) $can_view( $row->order_id() )
+				)
+			);
+		}
+
 		$has_more = count( $merged ) > $page_size;
 		$rows     = array_slice( $merged, 0, $page_size );
 		$last     = ( $has_more && array() !== $rows ) ? $rows[ count( $rows ) - 1 ] : null;
 
 		return array(
-			'rows'        => $rows,
-			'next_cursor' => null !== $last ? Cursor::from( $last ) : null,
-			'has_more'    => $has_more,
+			'rows'            => $rows,
+			'next_cursor'     => null !== $last ? Cursor::from( $last ) : null,
+			'has_more'        => $has_more,
+			'ceiling_reached' => $ceiling_reached,
 		);
 	}
 }
