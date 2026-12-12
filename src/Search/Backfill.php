@@ -54,7 +54,8 @@ final class Backfill {
 	}
 
 	/**
-	 * Count non-trashed orders that do not yet have shadow index rows.
+	 * Count non-trashed orders that do not yet carry the current shadow index
+	 * completion/version marker.
 	 */
 	public static function pending_count(): int {
 		global $wpdb;
@@ -67,8 +68,9 @@ final class Backfill {
 			$count = $wpdb->get_var(
 				$wpdb->prepare(
 					// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Table names derived from $wpdb->prefix.
-					"SELECT COUNT(*) FROM {$orders} o LEFT JOIN {$meta} m ON m.order_id = o.id AND m.meta_key = %s WHERE o.type = 'shop_order' AND o.status NOT IN ('trash', 'auto-draft') AND m.id IS NULL",
-					ShadowIndex::META_PHONE
+					"SELECT COUNT(*) FROM {$orders} o LEFT JOIN {$meta} m ON m.order_id = o.id AND m.meta_key = %s AND m.meta_value = %s WHERE o.type = 'shop_order' AND o.status NOT IN ('trash', 'auto-draft') AND m.id IS NULL",
+					ShadowIndex::META_VERSION,
+					ShadowIndex::INDEX_VERSION
 				)
 			);
 
@@ -78,8 +80,9 @@ final class Backfill {
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Live backfill progress count against legacy postmeta table.
 		$count = $wpdb->get_var(
 			$wpdb->prepare(
-				"SELECT COUNT(*) FROM {$wpdb->posts} p LEFT JOIN {$wpdb->postmeta} pm ON pm.post_id = p.ID AND pm.meta_key = %s WHERE p.post_type = 'shop_order' AND p.post_status NOT IN ('trash', 'auto-draft') AND pm.meta_id IS NULL",
-				ShadowIndex::META_PHONE
+				"SELECT COUNT(*) FROM {$wpdb->posts} p LEFT JOIN {$wpdb->postmeta} pm ON pm.post_id = p.ID AND pm.meta_key = %s AND pm.meta_value = %s WHERE p.post_type = 'shop_order' AND p.post_status NOT IN ('trash', 'auto-draft') AND pm.meta_id IS NULL",
+				ShadowIndex::META_VERSION,
+				ShadowIndex::INDEX_VERSION
 			)
 		);
 
@@ -206,8 +209,9 @@ final class Backfill {
 			$rows = $wpdb->get_col(
 				$wpdb->prepare(
 					// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Table names derived from $wpdb->prefix.
-					"SELECT o.id FROM {$orders} o LEFT JOIN {$meta} m ON m.order_id = o.id AND m.meta_key = %s WHERE o.type = 'shop_order' AND o.status NOT IN ('trash', 'auto-draft') AND m.id IS NULL ORDER BY o.id DESC LIMIT %d",
-					ShadowIndex::META_PHONE,
+					"SELECT o.id FROM {$orders} o LEFT JOIN {$meta} m ON m.order_id = o.id AND m.meta_key = %s AND m.meta_value = %s WHERE o.type = 'shop_order' AND o.status NOT IN ('trash', 'auto-draft') AND m.id IS NULL ORDER BY o.id DESC LIMIT %d",
+					ShadowIndex::META_VERSION,
+					ShadowIndex::INDEX_VERSION,
 					$limit
 				)
 			);
@@ -215,8 +219,9 @@ final class Backfill {
 			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Batched backfill ID lookup against legacy postmeta table.
 			$rows = $wpdb->get_col(
 				$wpdb->prepare(
-					"SELECT p.ID FROM {$wpdb->posts} p LEFT JOIN {$wpdb->postmeta} pm ON pm.post_id = p.ID AND pm.meta_key = %s WHERE p.post_type = 'shop_order' AND p.post_status NOT IN ('trash', 'auto-draft') AND pm.meta_id IS NULL ORDER BY p.ID DESC LIMIT %d",
-					ShadowIndex::META_PHONE,
+					"SELECT p.ID FROM {$wpdb->posts} p LEFT JOIN {$wpdb->postmeta} pm ON pm.post_id = p.ID AND pm.meta_key = %s AND pm.meta_value = %s WHERE p.post_type = 'shop_order' AND p.post_status NOT IN ('trash', 'auto-draft') AND pm.meta_id IS NULL ORDER BY p.ID DESC LIMIT %d",
+					ShadowIndex::META_VERSION,
+					ShadowIndex::INDEX_VERSION,
 					$limit
 				)
 			);

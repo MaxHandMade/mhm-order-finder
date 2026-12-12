@@ -24,9 +24,8 @@ final class CursorTest extends TestCase {
 	 * Sorting and pagination must agree on EVERY pair, not just the ones
 	 * someone thought to write down.
 	 *
-	 * Turns red if: either side's comparison direction changes. That is the
-	 * point - a mutation in one class is caught even though the other is what
-	 * looks wrong.
+	 * Turns red if: Cursor::is_after() diverges from SortKey::compare() or
+	 * Cursor::from()/parse() drops or alters any of the four key components.
 	 */
 	public function test_the_cursor_agrees_with_the_sort_on_every_pair(): void {
 		$keys = array();
@@ -76,17 +75,25 @@ final class CursorTest extends TestCase {
 		);
 	}
 
+	/**
+	 * Turns red if: any of the four SortKey directions (exact DESC, priority
+	 * ASC, created DESC, order_id DESC) is flipped.
+	 */
 	public function test_rows_before_or_at_the_cursor_are_excluded(): void {
 		$cursor = Cursor::parse( Cursor::from( $this->row( 42, true, 2, 1_700_000_000 ) ) );
 		self::assertNotNull( $cursor );
 
-		// Same keys, lower id: comes after.
+		// Same keys, lower id: comes after (order_id DESC).
 		self::assertTrue( Cursor::is_after( $this->row( 41, true, 2, 1_700_000_000 ), $cursor ) );
 		// The cursor row itself: not after.
 		self::assertFalse( Cursor::is_after( $this->row( 42, true, 2, 1_700_000_000 ), $cursor ) );
-		// Better priority: sorts before the cursor.
+		// Same exact and priority, older timestamp: comes after (created DESC).
+		self::assertTrue( Cursor::is_after( $this->row( 99, true, 2, 1_600_000_000 ), $cursor ) );
+		// Same exact and priority, newer timestamp: sorts before the cursor.
+		self::assertFalse( Cursor::is_after( $this->row( 1, true, 2, 1_800_000_000 ), $cursor ) );
+		// Better priority: sorts before the cursor (priority ASC).
 		self::assertFalse( Cursor::is_after( $this->row( 99, true, 1, 1_700_000_000 ), $cursor ) );
-		// Partial match always sorts after any exact one.
+		// Partial match always sorts after any exact one (exact DESC).
 		self::assertTrue( Cursor::is_after( $this->row( 99, false, 1, 1_900_000_000 ), $cursor ) );
 	}
 

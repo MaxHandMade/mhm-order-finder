@@ -37,16 +37,42 @@ final class NormalizerTest extends TestCase {
 	/**
 	 * Decomposed NFD dotted I (U+0049 + U+0307) must compose to NFC before the
 	 * Turkish mapping runs, otherwise "I" turns into dotless ı followed by a
-	 * stray combining dot.
+	 * stray combining dot. This MUST pass even on hosts without ext-intl.
 	 */
 	public function test_decomposed_turkish_dotted_i_folds_cleanly(): void {
-		if ( ! function_exists( 'normalizer_normalize' ) ) {
-			self::markTestSkipped( 'ext-intl normalizer_normalize() is unavailable.' );
-		}
-
 		$decomposed = "I\u{0307}S\u{0327}IK"; // NFD "İŞIK".
 
 		self::assertSame( 'işık', Normalizer::company( $decomposed ) );
+		self::assertSame( 'işık', Normalizer::name( $decomposed ) );
+		self::assertSame( 'işık', Normalizer::address( $decomposed ) );
+		self::assertSame(
+			Normalizer::company( 'İŞIK ÖZGÜR ÇELİK ĞÜL' ),
+			Normalizer::company( "I\u{0307}S\u{0327}IK O\u{0308}ZGU\u{0308}R C\u{0327}ELI\u{0307}K G\u{0306}U\u{0308}L" )
+		);
+	}
+
+	/**
+	 * Directly exercises the pure-PHP NFC fallback even when ext-intl is loaded
+	 * on the test host, ensuring both paths produce identical NFC output.
+	 */
+	public function test_nfc_fallback_composes_decomposed_turkish_and_european_text(): void {
+		$cases = array(
+			"I\u{0307}S\u{0327}IK"                                     => 'İŞIK',
+			"Ays\u{0327}e I\u{0307}stanbul"                            => 'Ayşe İstanbul',
+			"O\u{0308}zgu\u{0308}r C\u{0327}elik G\u{0306}u\u{0308}l"  => 'Özgür Çelik Ğül',
+			"u\u{0308}ber cafe\u{0301} pin\u{0303}ata"                 => 'über café piñata',
+		);
+
+		foreach ( $cases as $decomposed => $expected_nfc ) {
+			self::assertSame( $expected_nfc, Normalizer::compose_nfc_fallback( $decomposed ) );
+
+			if ( function_exists( 'normalizer_normalize' ) && class_exists( \Normalizer::class ) ) {
+				self::assertSame(
+					normalizer_normalize( $decomposed, \Normalizer::FORM_C ),
+					Normalizer::compose_nfc_fallback( $decomposed )
+				);
+			}
+		}
 	}
 
 	public function test_equivalent_company_spellings_collapse(): void {

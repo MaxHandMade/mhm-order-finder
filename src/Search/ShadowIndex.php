@@ -56,6 +56,15 @@ final class ShadowIndex {
 	public const META_TRACKING = '_mhmorderfinder_tracking';
 
 	/**
+	 * Completion and schema version marker, written ONLY after all shadow
+	 * fields have been persisted. Bumping INDEX_VERSION triggers Backfill to
+	 * re-index older shadow records (e.g. pre-NFC fallback rows).
+	 */
+	public const META_VERSION = '_mhmorderfinder_shadow_version';
+
+	public const INDEX_VERSION = '2';
+
+	/**
 	 * The only third-party schema this plugin reads.
 	 *
 	 * Advanced Shipment Tracking for WooCommerce, measured at 4.0.2, ~70k
@@ -77,6 +86,7 @@ final class ShadowIndex {
 			self::META_NAME,
 			self::META_ADDRESS,
 			self::META_TRACKING,
+			self::META_VERSION,
 		);
 	}
 
@@ -190,7 +200,52 @@ final class ShadowIndex {
 		}
 
 		if ( $changed ) {
+			self::save_meta_silently( $order );
+		}
+
+		/*
+		 * Stamp the completion/version marker ONLY after every shadow field
+		 * row has been persisted and verified on the order. A partial write
+		 * interrupted after META_PHONE leaves META_VERSION absent so Backfill
+		 * picks the order up again, and bumping INDEX_VERSION re-indexes older
+		 * shadow records cleanly.
+		 */
+		$all_present = true;
+
+		foreach ( array_keys( $single ) as $key ) {
+			if ( ! $order->meta_exists( $key ) ) {
+				$all_present = false;
+				break;
+			}
+		}
+
+		if ( $all_present && (string) $order->get_meta( self::META_VERSION ) !== self::INDEX_VERSION ) {
+			$order->update_meta_data( self::META_VERSION, self::INDEX_VERSION );
+			self::save_meta_silently( $order );
+		}
+	}
+
+	/**
+	 * Persist order metadata without letting HPOS's after_meta_change() trigger
+	 * a full $order->save() or alter date_modified on pre-existing orders.
+	 */
+	private static function save_meta_silently( WC_Order $order ): void {
+		$suppress = static fn(): bool => false;
+
+		add_filter(
+			'woocommerce_orders_table_datastore_should_save_after_meta_change',
+			$suppress,
+			PHP_INT_MAX
+		);
+
+		try {
 			$order->save_meta_data();
+		} finally {
+			remove_filter(
+				'woocommerce_orders_table_datastore_should_save_after_meta_change',
+				$suppress,
+				PHP_INT_MAX
+			);
 		}
 	}
 }

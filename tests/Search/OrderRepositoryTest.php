@@ -150,6 +150,101 @@ final class OrderRepositoryTest extends WP_UnitTestCase {
 		self::assertNotContains( $order->get_id(), self::ids( $hits ) );
 	}
 
+	/**
+	 * Normalized shadow text comparisons must be collation-independent so an
+	 * accent-insensitive DB collation (e.g. utf8mb4_unicode_520_ci) never
+	 * collapses "Seker" with "Şeker" across any of the three text fields.
+	 *
+	 * Turns red if: utf8mb4_bin comparison is removed from find_by_shadow_meta().
+	 */
+	public function test_accented_and_unaccented_text_do_not_collide_across_text_fields(): void {
+		$plain = new WC_Order();
+		$plain->set_billing_first_name( 'Seker' );
+		$plain->set_billing_last_name( 'Cicek' );
+		$plain->set_billing_company( 'MHMTEST-Seker Ozel Ltd' );
+		$plain->set_billing_address_1( 'Uzum Ogul Sk 1' );
+		$plain->set_billing_city( 'Izmir' );
+		$plain->save();
+
+		$accented = new WC_Order();
+		$accented->set_billing_first_name( 'Şeker' );
+		$accented->set_billing_last_name( 'Çiçek' );
+		$accented->set_billing_company( 'MHMTEST-Şeker Özel Ltd' );
+		$accented->set_billing_address_1( 'Üzüm Oğul Sk 1' );
+		$accented->set_billing_city( 'İzmir' );
+		$accented->save();
+
+		$repo = $this->repo();
+
+		// Positive controls: accented queries find the accented order.
+		self::assertContains( $accented->get_id(), self::ids( $repo->find( 'name', Normalizer::name( 'Şeker Çiçek' ), true, 200 ) ) );
+		self::assertContains( $accented->get_id(), self::ids( $repo->find( 'company', Normalizer::company( 'Şeker Özel' ), true, 200 ) ) );
+		self::assertContains( $accented->get_id(), self::ids( $repo->find( 'address', Normalizer::address( 'Üzüm Oğul' ), true, 200 ) ) );
+
+		// Negative controls: accented queries MUST NOT match the unaccented order.
+		self::assertNotContains( $plain->get_id(), self::ids( $repo->find( 'name', Normalizer::name( 'Şeker' ), true, 200 ) ) );
+		self::assertNotContains( $plain->get_id(), self::ids( $repo->find( 'company', Normalizer::company( 'Şeker' ), true, 200 ) ) );
+		self::assertNotContains( $plain->get_id(), self::ids( $repo->find( 'address', Normalizer::address( 'Üzüm' ), true, 200 ) ) );
+
+		// Reverse negative controls: unaccented queries MUST NOT match the accented order.
+		self::assertNotContains( $accented->get_id(), self::ids( $repo->find( 'name', Normalizer::name( 'Seker' ), true, 200 ) ) );
+		self::assertNotContains( $accented->get_id(), self::ids( $repo->find( 'company', Normalizer::company( 'Seker' ), true, 200 ) ) );
+		self::assertNotContains( $accented->get_id(), self::ids( $repo->find( 'address', Normalizer::address( 'Uzum' ), true, 200 ) ) );
+	}
+
+	/**
+	 * Email candidates with identical creation timestamps exceeding the ceiling
+	 * must break ties by highest ID DESC BEFORE LIMIT is applied.
+	 *
+	 * Turns red if: find_by_email() omits the ID DESC tie-breaker in orderby.
+	 */
+	public function test_email_candidates_break_same_timestamp_ties_by_highest_id_before_limit(): void {
+		$email     = 'same-ts-tiebreak@example.test';
+		$timestamp = '2026-07-01 12:00:00';
+		$created   = array();
+
+		for ( $i = 0; $i < 4; $i++ ) {
+			$order = new WC_Order();
+			$order->set_billing_email( $email );
+			$order->set_date_created( $timestamp );
+			$order->save();
+			$created[] = $order->get_id();
+		}
+
+		sort( $created );
+		$expected_top_two = array( $created[3], $created[2] );
+
+		$captured_sql = array();
+		$capture      = static function ( string $sql ) use ( &$captured_sql ): string {
+			$captured_sql[] = $sql;
+			return $sql;
+		};
+
+		add_filter( 'query', $capture );
+
+		try {
+			$hits = $this->repo()->find( 'email', $email, false, 2 );
+		} finally {
+			remove_filter( 'query', $capture );
+		}
+
+		self::assertSame( $expected_top_two, self::ids( $hits ) );
+
+		$limit_queries = array_values(
+			array_filter(
+				$captured_sql,
+				static fn( string $sql ): bool => false !== stripos( $sql, 'ORDER BY' ) && false !== stripos( $sql, 'LIMIT' )
+			)
+		);
+
+		self::assertNotEmpty( $limit_queries, 'Expected an ORDER BY ... LIMIT query for email candidate lookup.' );
+		self::assertMatchesRegularExpression(
+			'/ORDER BY\s+.*(?:date_created_gmt|post_date)\s+DESC\s*,\s*.*id\s+DESC/i',
+			$limit_queries[0],
+			'Email lookup must apply date DESC, ID DESC before LIMIT.'
+		);
+	}
+
 	public function test_name_and_address_search_end_to_end_with_negative_controls(): void {
 		$order = new WC_Order();
 		$order->set_billing_first_name( 'Ayşe' );

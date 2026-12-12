@@ -115,8 +115,10 @@ final class OrderRepository {
 				'billing_email' => $email,
 				'type'          => 'shop_order',
 				'status'        => $statuses,
-				'orderby'       => 'date',
-				'order'         => 'DESC',
+				'orderby'       => array(
+					'date' => 'DESC',
+					'ID'   => 'DESC',
+				),
 				'limit'         => $limit,
 				'return'        => 'ids',
 			)
@@ -150,7 +152,9 @@ final class OrderRepository {
 	}
 
 	/**
-	 * Query normalized shadow meta across HPOS or legacy tables.
+	 * Query normalized shadow meta across HPOS or legacy tables using explicit
+	 * utf8mb4_bin collation so database accent-insensitive collations never
+	 * collapse distinct characters (e.g. "Şeker" vs "Seker" or "ı" vs "i").
 	 *
 	 * @return list<Candidate>
 	 */
@@ -168,7 +172,7 @@ final class OrderRepository {
 				$rows = $wpdb->get_results(
 					$wpdb->prepare(
 						// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Table names derived from $wpdb->prefix.
-						"SELECT DISTINCT o.id AS order_id, o.date_created_gmt AS created_gmt FROM {$orders} o INNER JOIN {$meta} m ON m.order_id = o.id AND m.meta_key = %s WHERE o.type = 'shop_order' AND o.status NOT IN ('trash', 'auto-draft') AND m.meta_value LIKE %s ORDER BY o.date_created_gmt DESC, o.id DESC LIMIT %d",
+						"SELECT DISTINCT o.id AS order_id, o.date_created_gmt AS created_gmt FROM {$orders} o INNER JOIN {$meta} m ON m.order_id = o.id AND m.meta_key = %s WHERE o.type = 'shop_order' AND o.status NOT IN ('trash', 'auto-draft') AND CONVERT(m.meta_value USING utf8mb4) COLLATE utf8mb4_bin LIKE CONVERT(%s USING utf8mb4) COLLATE utf8mb4_bin ORDER BY o.date_created_gmt DESC, o.id DESC LIMIT %d",
 						$meta_key,
 						$comparison,
 						$limit
@@ -179,7 +183,7 @@ final class OrderRepository {
 				$rows = $wpdb->get_results(
 					$wpdb->prepare(
 						// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Table names derived from $wpdb->prefix.
-						"SELECT DISTINCT o.id AS order_id, o.date_created_gmt AS created_gmt FROM {$orders} o INNER JOIN {$meta} m ON m.order_id = o.id AND m.meta_key = %s WHERE o.type = 'shop_order' AND o.status NOT IN ('trash', 'auto-draft') AND m.meta_value = %s ORDER BY o.date_created_gmt DESC, o.id DESC LIMIT %d",
+						"SELECT DISTINCT o.id AS order_id, o.date_created_gmt AS created_gmt FROM {$orders} o INNER JOIN {$meta} m ON m.order_id = o.id AND m.meta_key = %s WHERE o.type = 'shop_order' AND o.status NOT IN ('trash', 'auto-draft') AND CONVERT(m.meta_value USING utf8mb4) COLLATE utf8mb4_bin = CONVERT(%s USING utf8mb4) COLLATE utf8mb4_bin ORDER BY o.date_created_gmt DESC, o.id DESC LIMIT %d",
 						$meta_key,
 						$comparison,
 						$limit
@@ -190,7 +194,7 @@ final class OrderRepository {
 			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Storage-aware shadow meta search on legacy postmeta table.
 			$rows = $wpdb->get_results(
 				$wpdb->prepare(
-					"SELECT DISTINCT p.ID AS order_id, p.post_date_gmt AS created_gmt FROM {$wpdb->posts} p INNER JOIN {$wpdb->postmeta} pm ON pm.post_id = p.ID AND pm.meta_key = %s WHERE p.post_type = 'shop_order' AND p.post_status NOT IN ('trash', 'auto-draft') AND pm.meta_value LIKE %s ORDER BY p.post_date_gmt DESC, p.ID DESC LIMIT %d",
+					"SELECT DISTINCT p.ID AS order_id, p.post_date_gmt AS created_gmt FROM {$wpdb->posts} p INNER JOIN {$wpdb->postmeta} pm ON pm.post_id = p.ID AND pm.meta_key = %s WHERE p.post_type = 'shop_order' AND p.post_status NOT IN ('trash', 'auto-draft') AND CONVERT(pm.meta_value USING utf8mb4) COLLATE utf8mb4_bin LIKE CONVERT(%s USING utf8mb4) COLLATE utf8mb4_bin ORDER BY p.post_date_gmt DESC, p.ID DESC LIMIT %d",
 					$meta_key,
 					$comparison,
 					$limit
@@ -200,7 +204,7 @@ final class OrderRepository {
 			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Storage-aware shadow meta search on legacy postmeta table.
 			$rows = $wpdb->get_results(
 				$wpdb->prepare(
-					"SELECT DISTINCT p.ID AS order_id, p.post_date_gmt AS created_gmt FROM {$wpdb->posts} p INNER JOIN {$wpdb->postmeta} pm ON pm.post_id = p.ID AND pm.meta_key = %s WHERE p.post_type = 'shop_order' AND p.post_status NOT IN ('trash', 'auto-draft') AND pm.meta_value = %s ORDER BY p.post_date_gmt DESC, p.ID DESC LIMIT %d",
+					"SELECT DISTINCT p.ID AS order_id, p.post_date_gmt AS created_gmt FROM {$wpdb->posts} p INNER JOIN {$wpdb->postmeta} pm ON pm.post_id = p.ID AND pm.meta_key = %s WHERE p.post_type = 'shop_order' AND p.post_status NOT IN ('trash', 'auto-draft') AND CONVERT(pm.meta_value USING utf8mb4) COLLATE utf8mb4_bin = CONVERT(%s USING utf8mb4) COLLATE utf8mb4_bin ORDER BY p.post_date_gmt DESC, p.ID DESC LIMIT %d",
 					$meta_key,
 					$comparison,
 					$limit

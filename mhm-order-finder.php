@@ -224,6 +224,7 @@ function mhmorderfinder_bootstrap(): void {
 	\MHM\OrderFinder\Search\CompanyFieldNotice::hook();
 }
 add_action( 'plugins_loaded', 'mhmorderfinder_bootstrap' );
+register_deactivation_hook( MHMORDERFINDER_PLUGIN_FILE, array( \MHM\OrderFinder\Search\Backfill::class, 'unschedule' ) );
 
 /**
  * Render the admin notice shown when WooCommerce is missing.

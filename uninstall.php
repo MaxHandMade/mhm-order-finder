@@ -29,6 +29,7 @@ if ( ! function_exists( 'mhmorderfinder_uninstall' ) ) {
 			'_mhmorderfinder_name',
 			'_mhmorderfinder_address',
 			'_mhmorderfinder_tracking',
+			'_mhmorderfinder_shadow_version',
 		);
 
 		foreach ( $shadow_keys as $key ) {
@@ -39,7 +40,7 @@ if ( ! function_exists( 'mhmorderfinder_uninstall' ) ) {
 
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Uninstall check for HPOS orders meta table; WooCommerce may be inactive at uninstall time.
 		$table_exists = $wpdb->get_var(
-			$wpdb->prepare( 'SHOW TABLES LIKE %s', $hpos_meta_table )
+			$wpdb->prepare( 'SHOW TABLES LIKE %s', $wpdb->esc_like( $hpos_meta_table ) )
 		);
 
 		if ( $table_exists === $hpos_meta_table ) {

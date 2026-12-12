@@ -469,6 +469,7 @@ $GLOBALS['hooks'] = array();
 
 function plugin_dir_path( $f ) { return dirname( $f ) . '/'; }
 function plugin_basename( $f ) { return basename( dirname( $f ) ) . '/' . basename( $f ); }
+function register_deactivation_hook( $f, $cb ) {}
 function add_filter( ...$a ) {}
 function apply_filters( $h, $v, ...$a ) { return $v; }
 function do_action( ...$a ) {}

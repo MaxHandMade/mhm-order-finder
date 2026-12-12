@@ -24,7 +24,8 @@ final class QueryTest extends TestCase {
 	 * database query at all. Phase 0A measured WooCommerce's native search doing
 	 * the opposite - an empty search returned every order.
 	 *
-	 * Turns red if: the empty-term guard is removed.
+	 * Turns red if: empty or whitespace-only terms bypass both the early-exit
+	 * empty guard and the letter-or-digit gate and produce field queries.
 	 */
 	public function test_an_empty_or_whitespace_term_produces_no_field_queries(): void {
 		foreach ( array( '', '   ', "\t" ) as $term ) {
