@@ -1,0 +1,211 @@
+/* MHM Order Finder — Admin React Screen */
+
+.mhmof-wrap {
+	max-width: 1200px;
+}
+
+.mhmof-header {
+	margin-bottom: 16px;
+}
+
+.mhmof-header h1 {
+	margin: 0 0 4px;
+}
+
+.mhmof-header__desc {
+	margin: 0;
+	color: #50575e;
+}
+
+.mhmof-search-form {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px;
+	align-items: flex-end;
+	margin-bottom: 12px;
+}
+
+.mhmof-search-field {
+	flex: 1 1 320px;
+	display: flex;
+	flex-direction: column;
+	gap: 4px;
+}
+
+.mhmof-search-field label {
+	font-weight: 600;
+}
+
+.mhmof-search-field input[type="search"] {
+	width: 100%;
+	min-height: 38px;
+	padding: 6px 12px;
+	font-size: 14px;
+}
+
+.mhmof-search-hint {
+	margin: 0 0 12px;
+	color: #50575e;
+	font-size: 12px;
+}
+
+.mhmof-table-wrap {
+	overflow-x: auto;
+}
+
+.mhmof-table {
+	width: 100%;
+	border-collapse: collapse;
+}
+
+.mhmof-table th,
+.mhmof-table td {
+	padding: 10px 12px;
+	text-align: left;
+	vertical-align: top;
+	border-bottom: 1px solid #e2e4e7;
+}
+
+.mhmof-table th {
+	font-weight: 600;
+	color: #1d2327;
+	background: #f6f7f7;
+}
+
+.mhmof-matches {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 4px;
+	list-style: none;
+	margin: 0;
+	padding: 0;
+}
+
+.mhmof-match-chip {
+	display: inline-flex;
+	align-items: center;
+	gap: 4px;
+	padding: 2px 8px;
+	border-radius: 999px;
+	font-size: 12px;
+	background: #f0f6fc;
+	border: 1px solid #c5d9ed;
+	color: #1d2327;
+}
+
+.mhmof-match-chip--exact {
+	background: #edf7ed;
+	border-color: #b7dfb9;
+}
+
+.mhmof-row-actions {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 6px;
+}
+
+.mhmof-pagination {
+	display: flex;
+	justify-content: space-between;
+	align-items: center;
+	margin-top: 12px;
+	gap: 8px;
+}
+
+.mhmof-empty {
+	padding: 24px 12px;
+	text-align: center;
+	color: #50575e;
+}
+
+/* Detail Drawer */
+.mhmof-drawer-backdrop {
+	position: fixed;
+	inset: 0;
+	background: rgba(0, 0, 0, 0.45);
+	z-index: 100000;
+	display: flex;
+	justify-content: flex-end;
+}
+
+.mhmof-drawer {
+	width: min(480px, 100vw);
+	height: 100%;
+	background: #fff;
+	box-shadow: -4px 0 24px rgba(0, 0, 0, 0.18);
+	display: flex;
+	flex-direction: column;
+	overflow: hidden;
+}
+
+.mhmof-drawer:focus {
+	outline: 2px solid #2271b1;
+	outline-offset: -2px;
+}
+
+.mhmof-drawer__header {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	padding: 16px 20px;
+	border-bottom: 1px solid #dcdcde;
+}
+
+.mhmof-drawer__title {
+	margin: 0;
+	font-size: 16px;
+}
+
+.mhmof-drawer__body {
+	flex: 1 1 auto;
+	overflow-y: auto;
+	padding: 16px 20px;
+}
+
+.mhmof-drawer__section {
+	margin-bottom: 20px;
+}
+
+.mhmof-drawer__section h3 {
+	margin: 0 0 8px;
+	font-size: 13px;
+	text-transform: uppercase;
+	letter-spacing: 0.03em;
+	color: #50575e;
+}
+
+.mhmof-dl {
+	margin: 0;
+}
+
+.mhmof-dl__row {
+	display: flex;
+	justify-content: space-between;
+	align-items: center;
+	gap: 12px;
+	padding: 6px 0;
+	border-bottom: 1px solid #f0f0f1;
+}
+
+.mhmof-dl__row dt {
+	font-weight: 600;
+	color: #1d2327;
+}
+
+.mhmof-dl__row dd {
+	margin: 0;
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	text-align: right;
+	word-break: break-word;
+}
+
+.mhmof-drawer__footer {
+	padding: 12px 20px;
+	border-top: 1px solid #dcdcde;
+	display: flex;
+	justify-content: space-between;
+	align-items: center;
+	gap: 8px;
+}

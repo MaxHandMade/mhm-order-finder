@@ -1,0 +1,18 @@
+{
+    "name": "mhm-order-finder-admin",
+    "version": "0.0.1",
+    "private": true,
+    "description": "React admin interface for MHM Order Finder for WooCommerce.",
+    "license": "GPL-2.0-or-later",
+    "scripts": {
+        "build": "wp-scripts build --config webpack.config.js && php bin/format-asset-php.php",
+        "start": "wp-scripts start --config webpack.config.js",
+        "test": "jest --config jest.config.js"
+    },
+    "devDependencies": {
+        "@testing-library/jest-dom": "^6.6.3",
+        "@testing-library/react": "^16.3.0",
+        "@wordpress/scripts": "^30.15.0",
+        "jest-environment-jsdom": "^29.7.0"
+    }
+}

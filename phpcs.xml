@@ -39,6 +39,7 @@
 	<file>mhm-order-finder.php</file>
 	<file>uninstall.php</file>
 	<file>src</file>
+	<file>assets/admin/order-finder.asset.php</file>
 	<file>vendor/mhm/ui-core/bootstrap.php</file>
 	<file>vendor/mhm/ui-core/register.php</file>
 	<file>vendor/mhm/ui-core/src</file>

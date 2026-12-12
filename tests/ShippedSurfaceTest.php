@@ -191,7 +191,7 @@ final class ShippedSurfaceTest extends WP_UnitTestCase {
 	 * archive is a WordPress.org review finding on its own.
 	 */
 	public function test_no_development_scaffolding_ships(): void {
-		$forbidden_prefixes = array( 'tests/', 'bin/', '.github/', 'build/', '.claude/' );
+		$forbidden_prefixes = array( 'tests/', 'bin/', '.github/', 'build/', '.claude/', 'src-react/' );
 
 		foreach ( $forbidden_prefixes as $prefix ) {
 			self::assertSame(
@@ -220,6 +220,10 @@ final class ShippedSurfaceTest extends WP_UnitTestCase {
 			'AGENTS.md',
 			'GEMINI.md',
 			'README.md',
+			'package.json',
+			'package-lock.json',
+			'webpack.config.js',
+			'jest.config.js',
 		);
 
 		foreach ( $forbidden_files as $file ) {
@@ -405,9 +409,13 @@ final class ShippedSurfaceTest extends WP_UnitTestCase {
 		 * src/Security/AccessPolicy.php, src/Presentation/OrderListPresenter.php,
 		 * src/Presentation/OrderDetailPresenter.php and
 		 * src/Rest/OrderSearchController.php.
+		 *
+		 * 67 -> 71 on 2026-12-12: Phase 1D added src/Admin/AdminPage.php and the
+		 * compiled admin UI bundle assets/admin/order-finder.js,
+		 * assets/admin/order-finder.asset.php, assets/admin/order-finder.css.
 		 */
 		self::assertCount(
-			67,
+			71,
 			self::$entries,
 			"The shipped surface changed. Run: php bin/build-release.php --list-shipped\n"
 			. "Decide whether each new entry belongs in a release before updating this count."
