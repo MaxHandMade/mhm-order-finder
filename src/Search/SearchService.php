@@ -9,6 +9,8 @@ declare(strict_types=1);
 
 namespace MHM\OrderFinder\Search;
 
+use MHM\OrderFinder\Security\MaskingPolicy;
+
 /**
  * Coordinates the search pipeline:
  *   Query (gate) -> OrderRepository / Field finder -> ResultSorter (dedupe/sort)
@@ -85,7 +87,8 @@ final class SearchService {
 		foreach ( $query->searchable() as $field_name => $normalized_value ) {
 			$field = $this->registry->field( $field_name );
 
-			if ( null === $field ) {
+			// A field hidden on the list must not decide which orders the list shows.
+			if ( null === $field || MaskingPolicy::VISIBILITY_DENY === $field->list_visibility() ) {
 				continue;
 			}
 
@@ -120,18 +123,25 @@ final class SearchService {
 			);
 		}
 
-		if ( null !== $can_view ) {
-			$merged = array_values(
-				array_filter(
-					$merged,
-					static fn( MatchedOrder $row ): bool => (bool) $can_view( $row->order_id() )
-				)
-			);
+		// Checking an order costs database queries, so stop at the first visible row
+		// beyond the page: it proves has_more and nothing after it is shown.
+		$rows     = array();
+		$has_more = false;
+
+		foreach ( $merged as $row ) {
+			if ( null !== $can_view && ! $can_view( $row->order_id() ) ) {
+				continue;
+			}
+
+			if ( count( $rows ) === $page_size ) {
+				$has_more = true;
+				break;
+			}
+
+			$rows[] = $row;
 		}
 
-		$has_more = count( $merged ) > $page_size;
-		$rows     = array_slice( $merged, 0, $page_size );
-		$last     = ( $has_more && array() !== $rows ) ? $rows[ count( $rows ) - 1 ] : null;
+		$last = ( $has_more && array() !== $rows ) ? $rows[ count( $rows ) - 1 ] : null;
 
 		return array(
 			'rows'            => $rows,

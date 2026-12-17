@@ -99,18 +99,14 @@ final class MaskingPolicy {
 			return '';
 		}
 
-		$at = strpos( $trimmed, '@' );
-
-		if ( false === $at ) {
+		// Only a single mailbox has a domain that is safe to show. The domain is an
+		// allowlist (labels, dots, a last label starting with a letter) because
+		// whatever else follows the "@" would be shown as is, a phone number included.
+		if ( 1 !== preg_match( '/^[^@\s]+@(?:[\p{L}\p{N}-]+\.)+\p{L}[\p{L}\p{N}-]*$/Du', $trimmed ) ) {
 			return self::MASK_FOUR;
 		}
 
-		$local  = substr( $trimmed, 0, $at );
-		$domain = substr( $trimmed, $at + 1 );
-
-		if ( '' === $local || '' === $domain ) {
-			return self::MASK_FOUR;
-		}
+		list( $local, $domain ) = explode( '@', $trimmed );
 
 		if ( mb_strlen( $local, 'UTF-8' ) <= 2 ) {
 			return self::MASK_THREE . '@' . $domain;

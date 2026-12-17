@@ -30,7 +30,8 @@ use WP_REST_Server;
  *   - GET  /mhm-order-finder/v1/orders/{id}    (object-authorized allowlist detail)
  *
  * Security invariants (PRD 6.4, 10, 12; Decision 07):
- *   - Search accepts POST body ONLY so PII terms never appear in URLs or access logs.
+ *   - Search accepts POST body ONLY so PII terms never appear in URLs or access logs;
+ *     a term in the query string is refused, not ignored, so a caller notices.
  *   - Unauthenticated / unprivileged requests fail before any order query runs.
  *   - Every order returned on list or detail enforces object-level read_shop_order.
  *   - Every success AND error response under this namespace carries Cache-Control: no-store.
@@ -94,7 +95,8 @@ final class OrderSearchController {
 
 		$route = (string) $request->get_route();
 
-		if ( str_starts_with( $route, '/' . self::REST_NAMESPACE . '/' ) ) {
+		// WordPress matches routes case-insensitively; so must this.
+		if ( 0 === stripos( $route, '/' . self::REST_NAMESPACE . '/' ) ) {
 			$response->header( 'Cache-Control', 'no-store, no-cache, must-revalidate, private' );
 			$response->header( 'Pragma', 'no-cache' );
 		}
@@ -218,6 +220,14 @@ final class OrderSearchController {
 	 * @return WP_REST_Response|WP_Error
 	 */
 	public function handle_search( WP_REST_Request $request ) {
+		if ( array_key_exists( 'term', $request->get_query_params() ) ) {
+			return new WP_Error(
+				'mhmorderfinder_term_in_url',
+				__( 'Send the search term in the request body, not in the URL.', 'mhm-order-finder' ),
+				array( 'status' => 400 )
+			);
+		}
+
 		$raw_term = (string) $request->get_param( 'term' );
 		$term     = trim( (string) preg_replace( '/[\x00-\x1F\x7F]+/u', '', $raw_term ) );
 
@@ -266,15 +276,15 @@ final class OrderSearchController {
 			$term,
 			$cursor,
 			$limit,
-			fn( int $order_id ): bool => $this->access->can_view_order( $order_id )
+			fn( int $order_id ): bool => $this->access->can_view_order( $order_id ) && null !== self::find_order( $order_id )
 		);
 
 		$rows = array();
 
 		foreach ( $result['rows'] as $match ) {
-			$order = wc_get_order( $match->order_id() );
+			$order = self::find_order( $match->order_id() );
 
-			if ( ! $order instanceof WC_Order ) {
+			if ( null === $order ) {
 				continue;
 			}
 
@@ -303,13 +313,10 @@ final class OrderSearchController {
 	 * @return WP_REST_Response|WP_Error
 	 */
 	public function handle_detail( WP_REST_Request $request ) {
-		$order_id = absint( $request->get_param( 'id' ) );
-		$order    = wc_get_order( $order_id );
+		// The path decides: get_param() would let ?id= override it.
+		$order = self::find_order( absint( $request->get_url_params()['id'] ?? 0 ) );
 
-		if (
-			! $order instanceof WC_Order
-			|| in_array( $order->get_status(), array( 'trash', 'auto-draft' ), true )
-		) {
+		if ( null === $order ) {
 			return new WP_Error(
 				'mhmorderfinder_order_not_found',
 				__( 'Order not found.', 'mhm-order-finder' ),
@@ -329,6 +336,26 @@ final class OrderSearchController {
 			$this->detail_presenter->present( $order ),
 			200
 		);
+	}
+
+	/**
+	 * Load an order this plugin may present on either surface.
+	 *
+	 * The type is checked as well as the class: subscriptions and other order
+	 * types extend WC_Order.
+	 */
+	private static function find_order( int $order_id ): ?WC_Order {
+		$order = wc_get_order( $order_id );
+
+		if (
+			! $order instanceof WC_Order
+			|| 'shop_order' !== $order->get_type()
+			|| in_array( $order->get_status(), array( 'trash', 'auto-draft' ), true )
+		) {
+			return null;
+		}
+
+		return $order;
 	}
 
 	/**
