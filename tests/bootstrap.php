@@ -81,6 +81,24 @@ tests_add_filter('muplugins_loaded', 'mhmorderfinder_manually_load_plugin');
 require "{$_tests_dir}/includes/bootstrap.php";
 
 /*
+ * Reload the roles WooCommerce has just created.
+ *
+ * On an empty database WooCommerce installs itself during `init`, inside this
+ * very process. WP_Roles::add_cap() then updates the role ARRAY and the stored
+ * option but not the role OBJECTS built earlier, and has_cap() reads the
+ * objects - so a shop manager has no `edit_shop_orders` until the next request.
+ * Production never notices: the next request loads the roles afresh. A test
+ * process has no next request.
+ *
+ * Measured 2026-12-17: 8 tests failed in all nine CI jobs and passed locally,
+ * because the local test database survives between runs and already held the
+ * capabilities. On an empty local database the first run failed the same 8
+ * tests and the second run passed.
+ */
+$GLOBALS['wp_roles'] = null; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- Test harness only; see above.
+wp_roles();
+
+/*
  * Storage mode, chosen by MHMORDERFINDER_HPOS.
  *
  * WooCommerce stores orders two ways and they do not behave alike: Phase 0A
