@@ -55,7 +55,7 @@ if ( ! function_exists( 'mhmorderfinder_uninstall_site' ) ) {
 			}
 		}
 
-		foreach ( array( 'mhmorderfinder_backfill_done', 'mhmorderfinder_backfill_failed', 'mhmorderfinder_deactivated_at' ) as $option ) {
+		foreach ( array( 'mhmorderfinder_backfill_done', 'mhmorderfinder_backfill_cursor', 'mhmorderfinder_deactivated_at' ) as $option ) {
 			delete_option( $option );
 		}
 

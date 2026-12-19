@@ -36,18 +36,19 @@ final class Backfill {
 	public const OPTION_DONE = 'mhmorderfinder_backfill_done';
 
 	/**
-	 * Orders that could not be loaded or verified in this index version. They
-	 * are skipped, so a stuck order cannot hold back older ones (B09).
+	 * Lowest order ID handled in the current pass. Each batch continues BELOW
+	 * it, so an order that cannot be indexed is passed over instead of being
+	 * picked first forever (B09); when nothing is left below, the next pass
+	 * starts again from the top and retries it. Failures stay pending and
+	 * counted - nothing is hidden (Fable round, 2026-12-19).
 	 */
-	public const OPTION_FAILED = 'mhmorderfinder_backfill_failed';
+	public const OPTION_CURSOR = 'mhmorderfinder_backfill_cursor';
 
 	/**
 	 * GMT time of the last deactivation. Orders edited after it carry a stale
 	 * shadow, because nothing listened while the plugin was off (B07).
 	 */
 	public const OPTION_DEACTIVATED_AT = 'mhmorderfinder_deactivated_at';
-
-	private const FAILED_CAP = 500;
 
 	/**
 	 * One count per request: admin_init and admin_notices both ask.
@@ -113,7 +114,7 @@ final class Backfill {
 	 */
 	public static function reset_progress(): void {
 		delete_option( self::OPTION_DONE );
-		delete_option( self::OPTION_FAILED );
+		delete_option( self::OPTION_CURSOR );
 		self::$request_count = null;
 	}
 
@@ -135,7 +136,6 @@ final class Backfill {
 
 		$ids       = self::pending_order_ids( $size );
 		$processed = 0;
-		$failed    = array();
 
 		foreach ( $ids as $order_id ) {
 			$order = wc_get_order( $order_id );
@@ -145,15 +145,12 @@ final class Backfill {
 
 				if ( ShadowIndex::INDEX_VERSION === (string) $order->get_meta( ShadowIndex::META_VERSION, true, 'edit' ) ) {
 					++$processed;
-					continue;
 				}
 			}
-
-			$failed[] = $order_id;
 		}
 
-		if ( array() !== $failed ) {
-			self::remember_failed( $failed );
+		if ( array() !== $ids ) {
+			update_option( self::OPTION_CURSOR, min( $ids ), false );
 		}
 
 		self::$request_count = null;
@@ -265,46 +262,15 @@ final class Backfill {
 	}
 
 	/**
-	 * Order IDs that failed in the current index version.
-	 *
-	 * @return list<int>
-	 */
-	private static function failed_ids(): array {
-		$stored = get_option( self::OPTION_FAILED, array() );
-
-		if ( ! is_array( $stored ) || ( $stored['version'] ?? '' ) !== ShadowIndex::INDEX_VERSION || ! is_array( $stored['ids'] ?? null ) ) {
-			return array();
-		}
-
-		return array_values( array_filter( array_map( 'intval', $stored['ids'] ), static fn( int $id ): bool => $id > 0 ) );
-	}
-
-	/**
-	 * @param list<int> $ids Newly failed order IDs.
-	 */
-	private static function remember_failed( array $ids ): void {
-		$all = array_slice( array_values( array_unique( array_merge( self::failed_ids(), $ids ) ) ), 0, self::FAILED_CAP );
-
-		update_option(
-			self::OPTION_FAILED,
-			array(
-				'version' => ShadowIndex::INDEX_VERSION,
-				'ids'     => $all,
-			),
-			false
-		);
-	}
-
-	/**
 	 * Shared FROM/WHERE for "orders without the current version marker".
 	 *
+	 * @param int $below Only IDs below this one; 0 for all.
 	 * @return array{0: string, 1: list<int|string>, 2: string} SQL tail, its values, ID column.
 	 */
-	private static function pending_sql(): array {
+	private static function pending_sql( int $below = 0 ): array {
 		global $wpdb;
 
-		$failed = self::failed_ids();
-		$skip   = array() !== $failed ? ' AND %ID% NOT IN (' . implode( ',', array_fill( 0, count( $failed ), '%d' ) ) . ')' : '';
+		$skip = $below > 0 ? ' AND %ID% < %d' : '';
 
 		if ( self::uses_hpos() ) {
 			$sql = "FROM {$wpdb->prefix}wc_orders o LEFT JOIN {$wpdb->prefix}wc_orders_meta m ON m.order_id = o.id AND m.meta_key = %s AND m.meta_value = %s WHERE o.type = 'shop_order' AND o.status NOT IN ('trash', 'auto-draft') AND m.id IS NULL" . $skip;
@@ -316,7 +282,7 @@ final class Backfill {
 
 		return array(
 			str_replace( '%ID%', $id, $sql ),
-			array_merge( array( ShadowIndex::META_VERSION, ShadowIndex::INDEX_VERSION ), $failed ),
+			array_merge( array( ShadowIndex::META_VERSION, ShadowIndex::INDEX_VERSION ), $below > 0 ? array( $below ) : array() ),
 			$id,
 		);
 	}
@@ -352,14 +318,30 @@ final class Backfill {
 	}
 
 	/**
-	 * Fetch up to $limit pending order IDs, newest first.
+	 * Fetch up to $limit pending order IDs below the pass cursor, newest first;
+	 * start a new pass from the top when nothing is left below it.
 	 *
 	 * @return list<int>
 	 */
 	private static function pending_order_ids( int $limit ): array {
+		$cursor = (int) get_option( self::OPTION_CURSOR, 0 );
+		$ids    = self::select_pending_ids( $limit, $cursor );
+
+		if ( array() === $ids && $cursor > 0 ) {
+			delete_option( self::OPTION_CURSOR );
+			$ids = self::select_pending_ids( $limit, 0 );
+		}
+
+		return $ids;
+	}
+
+	/**
+	 * @return list<int>
+	 */
+	private static function select_pending_ids( int $limit, int $below ): array {
 		global $wpdb;
 
-		list( $tail, $args, $id ) = self::pending_sql();
+		list( $tail, $args, $id ) = self::pending_sql( $below );
 
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Batched backfill ID lookup.
 		$rows = $wpdb->get_col(
@@ -374,7 +356,17 @@ final class Backfill {
 	}
 
 	/**
-	 * Remove the version marker from orders edited at or after $since (GMT).
+	 * Remove the version marker from orders that may have changed since $since.
+	 *
+	 * HPOS: wc_orders.date_updated_gmt moves on every save, so only orders
+	 * written at or after $since are reopened.
+	 *
+	 * Legacy: WooCommerce updates the posts row only when the date, status,
+	 * parent or excerpt changes (abstract-wc-order-data-store-cpt.php update());
+	 * an edit to billing fields alone leaves post_modified_gmt where it was
+	 * (measured 2026-12-19, Fable round of the Phase 1B audit). No timestamp
+	 * can tell, so every shop order is reopened. write() rewrites only rows
+	 * that differ, so the pass mostly reads.
 	 */
 	private static function invalidate_modified_since( string $since ): void {
 		global $wpdb;
@@ -384,7 +376,7 @@ final class Backfill {
 			$wpdb->query(
 				$wpdb->prepare(
 					// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Table names derived from $wpdb->prefix.
-					"DELETE m FROM {$wpdb->prefix}wc_orders_meta m INNER JOIN {$wpdb->prefix}wc_orders o ON o.id = m.order_id WHERE m.meta_key = %s AND o.date_updated_gmt >= %s",
+					"DELETE m FROM {$wpdb->prefix}wc_orders_meta m INNER JOIN {$wpdb->prefix}wc_orders o ON o.id = m.order_id WHERE m.meta_key = %s AND o.type = 'shop_order' AND o.date_updated_gmt >= %s",
 					ShadowIndex::META_VERSION,
 					$since
 				)
@@ -396,9 +388,8 @@ final class Backfill {
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- One-off activation reconciliation.
 		$wpdb->query(
 			$wpdb->prepare(
-				"DELETE m FROM {$wpdb->postmeta} m INNER JOIN {$wpdb->posts} p ON p.ID = m.post_id WHERE m.meta_key = %s AND p.post_type = 'shop_order' AND p.post_modified_gmt >= %s",
-				ShadowIndex::META_VERSION,
-				$since
+				"DELETE m FROM {$wpdb->postmeta} m INNER JOIN {$wpdb->posts} p ON p.ID = m.post_id WHERE m.meta_key = %s AND p.post_type = 'shop_order'",
+				ShadowIndex::META_VERSION
 			)
 		);
 	}

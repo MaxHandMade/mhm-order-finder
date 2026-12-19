@@ -164,28 +164,53 @@ final class SearchAuditRegressionTest extends WP_UnitTestCase {
 
 	/**
 	 * B07: an order edited while the plugin was off is indexed again on
-	 * activation.
+	 * activation - including a billing-only edit, which in legacy storage
+	 * does not move post_modified_gmt (Fable round, 2026-12-19).
 	 */
 	public function test_an_order_edited_while_deactivated_is_reindexed_on_activation(): void {
-		$order = new WC_Order();
-		$order->set_billing_phone( '0532 610 20 34' );
-		$order->save();
+		global $wpdb;
+
+		$edited = new WC_Order();
+		$edited->set_billing_phone( '0532 610 20 34' );
+		$edited->save();
+
+		$untouched = new WC_Order();
+		$untouched->set_billing_phone( '0532 610 20 36' );
+		$untouched->save();
+
+		// Both orders were last written long ago; the plugin went off later.
+		// Distinct times, so "created in the same second" cannot pass for "edited".
+		foreach ( array( $edited->get_id(), $untouched->get_id() ) as $id ) {
+			if ( ( new OrderRepository() )->uses_hpos() ) {
+				$wpdb->update( $wpdb->prefix . 'wc_orders', array( 'date_updated_gmt' => '2020-01-01 00:00:00' ), array( 'id' => $id ) );
+			} else {
+				$wpdb->update( $wpdb->posts, array( 'post_modified_gmt' => '2020-01-01 00:00:00', 'post_modified' => '2020-01-01 00:00:00' ), array( 'ID' => $id ) );
+			}
+			clean_post_cache( $id );
+		}
+		wp_cache_flush();
+
 		self::assertTrue( Backfill::is_complete() );
-
 		Backfill::on_deactivation();
+		update_option( Backfill::OPTION_DEACTIVATED_AT, '2021-01-01 00:00:00', false );
+
 		remove_action( 'woocommerce_after_order_object_save', array( ShadowIndex::class, 'on_save' ), 10 );
-
-		$order->set_billing_phone( '0532 610 20 99' );
+		$order = wc_get_order( $edited->get_id() );
+		$order->set_billing_phone( '0532 610 20 99' ); // A meta-only change: no status, no date.
 		$order->save();
-
 		add_action( 'woocommerce_after_order_object_save', array( ShadowIndex::class, 'on_save' ), 10, 1 );
-		Backfill::on_activation();
 
-		self::assertGreaterThan( 0, Backfill::pending_count(), 'Activation did not reopen the edited order.' );
+		Backfill::on_activation();
+		wp_cache_flush();
+
+		self::assertNotSame( ShadowIndex::INDEX_VERSION, (string) wc_get_order( $edited->get_id() )->get_meta( ShadowIndex::META_VERSION ), 'Activation did not reopen the edited order.' );
+		if ( ( new OrderRepository() )->uses_hpos() ) {
+			self::assertSame( ShadowIndex::INDEX_VERSION, (string) wc_get_order( $untouched->get_id() )->get_meta( ShadowIndex::META_VERSION ), 'HPOS reopened an order nobody edited.' );
+		}
 
 		Backfill::run_batch( 50 );
 		wp_cache_flush();
-		self::assertSame( '+905326102099', wc_get_order( $order->get_id() )->get_meta( ShadowIndex::META_PHONE ) );
+		self::assertSame( '+905326102099', wc_get_order( $edited->get_id() )->get_meta( ShadowIndex::META_PHONE ) );
 	}
 
 	/**
@@ -209,6 +234,9 @@ final class SearchAuditRegressionTest extends WP_UnitTestCase {
 		Backfill::run_batch( 1 );
 		Backfill::run_batch( 1 );
 
+		self::assertGreaterThanOrEqual( 1, Backfill::pending_count(), 'The stuck order was hidden from the pending count.' );
+		self::assertFalse( Backfill::is_complete(), 'A failed order was declared done.' );
+
 		remove_filter( 'woocommerce_order_class', $swap, 10 );
 		wp_cache_flush();
 
@@ -216,6 +244,18 @@ final class SearchAuditRegressionTest extends WP_UnitTestCase {
 			ShadowIndex::INDEX_VERSION,
 			(string) wc_get_order( $older->get_id() )->get_meta( ShadowIndex::META_VERSION ),
 			'The backfill kept retrying the stuck order.'
+		);
+
+		// The fault is gone: the next pass starts from the top and retries it.
+		while ( Backfill::run_batch( 50 ) > 0 ) {
+			// Drain.
+		}
+		wp_cache_flush();
+
+		self::assertSame(
+			ShadowIndex::INDEX_VERSION,
+			(string) wc_get_order( $stuck->get_id() )->get_meta( ShadowIndex::META_VERSION ),
+			'A once-failed order was never retried.'
 		);
 	}
 

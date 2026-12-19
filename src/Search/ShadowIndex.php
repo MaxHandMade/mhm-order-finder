@@ -239,8 +239,39 @@ final class ShadowIndex {
 			return;
 		}
 
-		// Not verified: the order stays pending and the backfill must look again.
+		/*
+		 * Not verified: the order stays pending and the backfill must look
+		 * again. The marker is removed with its own statement - it went out in
+		 * the same save_meta_data() as the failed rows, so it may still be
+		 * there (Fable round, 2026-12-19).
+		 */
+		self::delete_version_row( (int) $order->get_id() );
 		Backfill::mark_incomplete();
+	}
+
+	private static function delete_version_row( int $order_id ): void {
+		global $wpdb;
+
+		if ( $order_id <= 0 ) {
+			return;
+		}
+
+		if ( class_exists( OrderUtil::class ) && OrderUtil::custom_orders_table_usage_is_enabled() ) {
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Removes one plugin-owned marker row.
+			$wpdb->delete(
+				$wpdb->prefix . 'wc_orders_meta',
+				array(
+					'order_id' => $order_id,
+					// phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key -- One row, keyed on order_id and the indexed meta_key.
+					'meta_key' => self::META_VERSION,
+				),
+				array( '%d', '%s' )
+			);
+
+			return;
+		}
+
+		delete_post_meta( $order_id, self::META_VERSION );
 	}
 
 	/**
