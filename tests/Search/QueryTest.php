@@ -87,15 +87,20 @@ final class QueryTest extends TestCase {
 	}
 
 	/**
-	 * A phone-like digit term reaches phone, tracking and order_number with
-	 * each field's own normalized form.
+	 * A phone-like digit term reaches phone and tracking with each field's own
+	 * normalized form. Written with spaces it is not an order number (S04);
+	 * as one run of digits it is.
 	 */
 	public function test_a_phone_like_term_reaches_numeric_and_tracking_fields(): void {
 		$fields = Query::for( '0532 123 45 67', $this->registry() )->searchable();
 
 		self::assertSame( '+905321234567', $fields['phone'] );
-		self::assertSame( '05321234567', $fields['order_number'] );
 		self::assertSame( '05321234567', $fields['tracking'] );
+		self::assertArrayNotHasKey( 'order_number', $fields );
+
+		$digits = Query::for( '05321234567', $this->registry() )->searchable();
+		self::assertSame( '05321234567', $digits['order_number'] );
+		self::assertSame( '+905321234567', $digits['phone'] );
 	}
 
 	/**

@@ -19,18 +19,40 @@ namespace MHM\OrderFinder\Search;
 final class Normalizer {
 
 	/**
-	 * Turkish case folding, applied before any generic lowercase.
+	 * Turkish letters folded to their ASCII base before any generic lowercase.
 	 *
-	 * Calling mb_strtolower('ISIK') returns 'isik'. In Turkish the capital I lowers to
-	 * the DOTLESS ı, and the dotted İ lowers to i. Folding without this mapping
-	 * makes "ISIK" and "İŞİK" compare equal, and the search returns the wrong
-	 * order - measured in Phase 0A.
+	 * Decisions K-002 and K-003 (2026-12-19, product owner): customers and
+	 * support staff often type Turkish without its letters. Measured: "IBRAHIM
+	 * YILMAZ" was not found by "ibrahim yilmaz" (I folded to dotless ı), nor
+	 * "Çağrı" by "cagri", nor "Şeker" by "seker". A wrong extra row is visible
+	 * to support; a missing order is not. So I, ı, İ and i are one letter, and
+	 * ç ğ ö ş ü â î û compare as c g o s u a i u.
+	 *
+	 * mb_strtolower() alone is still wrong here: it lowers İ to "i" plus a
+	 * combining dot (U+0307), which would never match a plain "i".
 	 *
 	 * @var array<string, string>
 	 */
-	private const TURKISH_FOLD = array(
+	private const LETTER_FOLD = array(
 		'İ' => 'i',
-		'I' => 'ı',
+		'I' => 'i',
+		'ı' => 'i',
+		'Ç' => 'c',
+		'ç' => 'c',
+		'Ğ' => 'g',
+		'ğ' => 'g',
+		'Ö' => 'o',
+		'ö' => 'o',
+		'Ş' => 's',
+		'ş' => 's',
+		'Ü' => 'u',
+		'ü' => 'u',
+		'Â' => 'a',
+		'â' => 'a',
+		'Î' => 'i',
+		'î' => 'i',
+		'Û' => 'u',
+		'û' => 'u',
 	);
 
 	/**
@@ -373,7 +395,16 @@ final class Normalizer {
 		"\u{044B}\u{0308}"         => "\u{04F9}",
 	);
 
+	/**
+	 * An order number only from a term that IS one: digits, optionally after
+	 * "#". Digits inside other text ("ali42@example.com") are not an order
+	 * number - they would outrank the real match (Phase 1B audit, S04).
+	 */
 	public static function order_number( string $raw ): string {
+		if ( 1 !== preg_match( '/^\s*#?\s*\d+\s*$/u', $raw ) ) {
+			return '';
+		}
+
 		return (string) preg_replace( '/\D+/u', '', $raw );
 	}
 
@@ -388,28 +419,61 @@ final class Normalizer {
 	}
 
 	/**
-	 * E.164, with the Turkish trunk prefix resolved.
+	 * E.164 comparison form.
 	 *
-	 * Only the forms named in the search contract are rewritten: 00 -> + and
-	 * leading 0 -> +90. A bare national number without a trunk or country
-	 * prefix is not guessed at.
+	 * Decision K-001 (2026-12-19, product owner): a number written without an
+	 * international prefix belongs to $calling_code's country - the order's
+	 * billing country when stored, the store's country when searched. Measured
+	 * before: "5329871234" stored was not found by "0532 987 12 34".
+	 *
+	 *   +90 532... / 0090 532...  -> international as written; $calling_code ignored
+	 *   0532...                   -> trunk 0 dropped, calling code added
+	 *   532...                    -> calling code added
+	 *   90532... (code, no +)     -> already international
+	 *   +90 (0)532...             -> bracketed trunk zero dropped
+	 *
+	 * With an empty $calling_code nothing is guessed: digits are kept as typed.
+	 *
+	 * @param string $raw          The number as typed.
+	 * @param string $calling_code Country calling code, e.g. "+90"; "" when unknown.
 	 */
-	public static function phone( string $raw ): string {
+	public static function phone( string $raw, string $calling_code = '' ): string {
+		// "+90 (0)532..." - the bracketed trunk zero is a print convention, not a digit.
+		$raw    = (string) preg_replace( '/\(\s*0\s*\)/', '', $raw );
 		$digits = (string) preg_replace( '/\D+/u', '', $raw );
 
 		if ( '' === $digits ) {
 			return '';
 		}
 
-		// 00 as an international prefix.
-		if ( str_starts_with( $digits, '00' ) ) {
-			$digits = substr( $digits, 2 );
-		} elseif ( str_starts_with( $digits, '0' ) ) {
-			// Domestic trunk prefix: 0532... is +90 532...
-			$digits = '90' . substr( $digits, 1 );
+		if ( str_starts_with( ltrim( $raw ), '+' ) ) {
+			return '+' . $digits;
 		}
 
-		return '+' . $digits;
+		if ( str_starts_with( $digits, '00' ) ) {
+			return '+' . substr( $digits, 2 );
+		}
+
+		$code = (string) preg_replace( '/\D+/', '', $calling_code );
+
+		if ( '' === $code ) {
+			return '+' . $digits;
+		}
+
+		if ( str_starts_with( $digits, '0' ) ) {
+			return '+' . $code . substr( $digits, 1 );
+		}
+
+		/*
+		 * The calling code typed without "+": the remainder must still look
+		 * like a subscriber number, so a short national number that merely
+		 * begins with the same digits is not mistaken for one.
+		 */
+		if ( str_starts_with( $digits, $code ) && strlen( $digits ) - strlen( $code ) >= 8 ) {
+			return '+' . $digits;
+		}
+
+		return '+' . $code . $digits;
 	}
 
 	public static function email( string $raw ): string {
@@ -443,11 +507,15 @@ final class Normalizer {
 	}
 
 	/**
-	 * Compose Unicode text to NFC using ext-intl when available, falling back
-	 * to the pure-PHP table when ext-intl is absent.
+	 * Compose Unicode text to NFC.
+	 *
+	 * With ext-intl every non-ASCII value is normalized: a combining-mark
+	 * pre-check is NOT a valid shortcut, because some decomposed text has no
+	 * combining mark at all (Hangul conjoining jamo, U+1100 + U+1161 -> U+AC00).
+	 * Without ext-intl the pure-PHP table covers U+0080..U+04FF only.
 	 */
 	private static function to_nfc( string $value ): string {
-		if ( 1 !== preg_match( '/\p{Mn}/u', $value ) ) {
+		if ( 1 !== preg_match( '/[^\x00-\x7F]/', $value ) ) {
 			return $value;
 		}
 
@@ -463,14 +531,14 @@ final class Normalizer {
 	}
 
 	/**
-	 * Shared Unicode NFC + Turkish-aware case fold + whitespace collapse.
+	 * Shared Unicode NFC + Turkish letter fold + lowercase + whitespace collapse.
 	 *
 	 * Name, company and address all call this helper rather than duplicating
 	 * the pipeline so the three fields can never silently drift apart.
 	 */
 	private static function fold( string $raw ): string {
 		$value = self::to_nfc( trim( $raw ) );
-		$value = strtr( $value, self::TURKISH_FOLD );
+		$value = strtr( $value, self::LETTER_FOLD );
 		$value = mb_strtolower( $value, 'UTF-8' );
 
 		// Collapse internal whitespace so "Acme  Ltd" and "Acme Ltd" compare equal.

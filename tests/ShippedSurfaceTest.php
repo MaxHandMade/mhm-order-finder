@@ -413,9 +413,13 @@ final class ShippedSurfaceTest extends WP_UnitTestCase {
 		 * 67 -> 71 on 2026-12-12: Phase 1D added src/Admin/AdminPage.php and the
 		 * compiled admin UI bundle assets/admin/order-finder.js,
 		 * assets/admin/order-finder.asset.php, assets/admin/order-finder.css.
+		 *
+		 * 71 -> 72 on 2026-12-19: the Phase 1B audit added
+		 * src/Search/PhoneCountry.php (decision K-001: phone numbers take the
+		 * order's or the store's country calling code).
 		 */
 		self::assertCount(
-			71,
+			72,
 			self::$entries,
 			"The shipped surface changed. Run: php bin/build-release.php --list-shipped\n"
 			. "Decide whether each new entry belongs in a release before updating this count."
@@ -483,6 +487,7 @@ $GLOBALS['hooks'] = array();
 function plugin_dir_path( $f ) { return dirname( $f ) . '/'; }
 function plugin_basename( $f ) { return basename( dirname( $f ) ) . '/' . basename( $f ); }
 function register_deactivation_hook( $f, $cb ) {}
+function register_activation_hook( $f, $cb ) {}
 function add_filter( ...$a ) {}
 function apply_filters( $h, $v, ...$a ) { return $v; }
 function do_action( ...$a ) {}

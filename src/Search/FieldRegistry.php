@@ -41,7 +41,8 @@ final class FieldRegistry {
 		$built_ins = array(
 			new Field( 'order_number', 1, 1, false, array( Normalizer::class, 'order_number' ), MaskingPolicy::VISIBILITY_ALLOW, MaskingPolicy::VISIBILITY_ALLOW ),
 			new Field( 'tracking', 2, 6, false, array( Normalizer::class, 'tracking' ), MaskingPolicy::VISIBILITY_MASK, MaskingPolicy::VISIBILITY_ALLOW ),
-			new Field( 'phone', 3, 6, false, array( Normalizer::class, 'phone' ), MaskingPolicy::VISIBILITY_MASK, MaskingPolicy::VISIBILITY_ALLOW ),
+			// K-001: a number typed without a prefix is the store's country.
+			new Field( 'phone', 3, 6, false, array( self::class, 'normalize_phone' ), MaskingPolicy::VISIBILITY_MASK, MaskingPolicy::VISIBILITY_ALLOW ),
 			new Field( 'email', 4, 3, false, array( Normalizer::class, 'email' ), MaskingPolicy::VISIBILITY_MASK, MaskingPolicy::VISIBILITY_ALLOW ),
 			new Field( 'name', 5, 3, true, array( Normalizer::class, 'name' ), MaskingPolicy::VISIBILITY_ALLOW, MaskingPolicy::VISIBILITY_ALLOW ),
 			new Field( 'company', 6, 3, true, array( Normalizer::class, 'company' ), MaskingPolicy::VISIBILITY_ALLOW, MaskingPolicy::VISIBILITY_ALLOW ),
@@ -51,6 +52,20 @@ final class FieldRegistry {
 		foreach ( $built_ins as $field ) {
 			$this->fields[ $field->name() ] = $field;
 		}
+	}
+
+	/**
+	 * Search side of K-001: a number typed without a prefix is the store's.
+	 *
+	 * A term with no digit cannot be a phone; returning before the country
+	 * lookup keeps an invalid term at zero database queries.
+	 */
+	public static function normalize_phone( string $raw ): string {
+		if ( 1 !== preg_match( '/\d/', $raw ) ) {
+			return '';
+		}
+
+		return Normalizer::phone( $raw, PhoneCountry::for_store() );
 	}
 
 	/**

@@ -17,8 +17,14 @@ use WP_UnitTestCase;
 
 final class BackfillTest extends WP_UnitTestCase {
 
+	public function set_up(): void {
+		parent::set_up();
+		Backfill::reset_progress();
+	}
+
 	public function tear_down(): void {
 		wp_clear_scheduled_hook( Backfill::CRON_HOOK );
+		Backfill::reset_progress();
 		parent::tear_down();
 	}
 
@@ -51,6 +57,9 @@ final class BackfillTest extends WP_UnitTestCase {
 			$order->delete_meta_data( $key );
 		}
 		$this->save_fixture_meta( $order );
+
+		// A store whose orders predate the plugin has no completion record.
+		Backfill::reset_progress();
 
 		return $order;
 	}
@@ -197,8 +206,8 @@ final class BackfillTest extends WP_UnitTestCase {
 		$reloaded = wc_get_order( $order->get_id() );
 		self::assertInstanceOf( WC_Order::class, $reloaded );
 		self::assertSame( '+905327778899', $reloaded->get_meta( ShadowIndex::META_PHONE ) );
-		self::assertSame( 'mhmtest-yarım indeks', $reloaded->get_meta( ShadowIndex::META_COMPANY ) );
-		self::assertSame( 'ayşe ışık', $reloaded->get_meta( ShadowIndex::META_NAME ) );
+		self::assertSame( 'mhmtest-yarim indeks', $reloaded->get_meta( ShadowIndex::META_COMPANY ) );
+		self::assertSame( 'ayse isik', $reloaded->get_meta( ShadowIndex::META_NAME ) );
 		self::assertSame( ShadowIndex::INDEX_VERSION, (string) $reloaded->get_meta( ShadowIndex::META_VERSION ) );
 	}
 
@@ -228,7 +237,7 @@ final class BackfillTest extends WP_UnitTestCase {
 		wp_cache_flush();
 		$reloaded = wc_get_order( $order->get_id() );
 		self::assertInstanceOf( WC_Order::class, $reloaded );
-		self::assertSame( 'işık ltd', $reloaded->get_meta( ShadowIndex::META_COMPANY ) );
+		self::assertSame( 'isik ltd', $reloaded->get_meta( ShadowIndex::META_COMPANY ) );
 		self::assertSame( ShadowIndex::INDEX_VERSION, (string) $reloaded->get_meta( ShadowIndex::META_VERSION ) );
 	}
 
@@ -242,8 +251,8 @@ final class BackfillTest extends WP_UnitTestCase {
 		$deactivation_hook = 'deactivate_' . plugin_basename( MHMORDERFINDER_PLUGIN_FILE );
 
 		self::assertNotFalse(
-			has_action( $deactivation_hook, array( Backfill::class, 'unschedule' ) ),
-			'Backfill::unschedule() must be registered on the plugin deactivation hook.'
+			has_action( $deactivation_hook, array( Backfill::class, 'on_deactivation' ) ),
+			'Backfill::on_deactivation() must be registered on the plugin deactivation hook.'
 		);
 
 		wp_schedule_event( time() + 60, Backfill::CRON_SCHEDULE, Backfill::CRON_HOOK );

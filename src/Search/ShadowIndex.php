@@ -9,6 +9,7 @@ declare(strict_types=1);
 
 namespace MHM\OrderFinder\Search;
 
+use Automattic\WooCommerce\Utilities\OrderUtil;
 use WC_Order;
 
 /**
@@ -56,13 +57,15 @@ final class ShadowIndex {
 	public const META_TRACKING = '_mhmorderfinder_tracking';
 
 	/**
-	 * Completion and schema version marker, written ONLY after all shadow
-	 * fields have been persisted. Bumping INDEX_VERSION triggers Backfill to
-	 * re-index older shadow records (e.g. pre-NFC fallback rows).
+	 * Completion and schema version marker, written ONLY after every shadow
+	 * row has been read back from the database. Bumping INDEX_VERSION triggers
+	 * Backfill to re-index older shadow records.
+	 *
+	 * 3 (2026-12-19): decisions K-001..K-003 changed the phone and text forms.
 	 */
 	public const META_VERSION = '_mhmorderfinder_shadow_version';
 
-	public const INDEX_VERSION = '2';
+	public const INDEX_VERSION = '3';
 
 	/**
 	 * The only third-party schema this plugin reads.
@@ -100,7 +103,7 @@ final class ShadowIndex {
 	 * @return list<string>
 	 */
 	public static function extract_tracking_numbers( WC_Order $order ): array {
-		$raw = $order->get_meta( self::AST_META );
+		$raw = $order->get_meta( self::AST_META, true, 'edit' );
 
 		if ( ! is_array( $raw ) ) {
 			return array();
@@ -130,12 +133,52 @@ final class ShadowIndex {
 	/**
 	 * Sync shadow meta when WooCommerce saves an order.
 	 *
-	 * @param mixed $order The saved object; WooCommerce also saves refunds here.
+	 * @param mixed $order The saved object; WooCommerce also saves refunds and
+	 *                     WC_Order subclasses (e.g. subscriptions) here.
 	 */
 	public static function on_save( $order ): void {
-		if ( $order instanceof WC_Order ) {
+		if ( self::is_indexable( $order ) ) {
 			self::write( $order );
 		}
+	}
+
+	/**
+	 * Only plain shop orders are searched, so only they are indexed. A WC_Order
+	 * subclass such as a subscription is a WC_Order but not an order.
+	 *
+	 * @param mixed $order Any object WooCommerce hands over.
+	 */
+	public static function is_indexable( $order ): bool {
+		return $order instanceof WC_Order && 'shop_order' === $order->get_type();
+	}
+
+	/**
+	 * The comparison values for an order, as they should be stored.
+	 *
+	 * Read in 'edit' context: a plugin that filters a getter for DISPLAY (for
+	 * example masking the phone) must not decide what is searchable.
+	 *
+	 * Name and address are JOINED before normalizing, not stored as parts.
+	 * A customer is asked for one name and gives one; searching first and
+	 * last separately would miss "Ayşe Yılmaz" typed as one string, which
+	 * is how support actually types it.
+	 *
+	 * @return array<string, string>
+	 */
+	private static function expected_single( WC_Order $order ): array {
+		return array(
+			self::META_PHONE   => Normalizer::phone(
+				(string) $order->get_billing_phone( 'edit' ),
+				PhoneCountry::for_order( $order )
+			),
+			self::META_COMPANY => Normalizer::company( (string) $order->get_billing_company( 'edit' ) ),
+			self::META_NAME    => Normalizer::name(
+				trim( $order->get_billing_first_name( 'edit' ) . ' ' . $order->get_billing_last_name( 'edit' ) )
+			),
+			self::META_ADDRESS => Normalizer::address(
+				trim( $order->get_billing_address_1( 'edit' ) . ' ' . $order->get_billing_city( 'edit' ) )
+			),
+		);
 	}
 
 	/**
@@ -143,29 +186,20 @@ final class ShadowIndex {
 	 *
 	 * Calls save_meta_data(), never save(). This runs INSIDE the save cycle,
 	 * and a full save would re-enter it - every order write would recurse.
+	 *
+	 * The version marker is the backfill's only record of "done". It is
+	 * removed in the same write that changes a shadow value, and stamped again
+	 * only after every row has been read back from the database: WooCommerce
+	 * reports neither a failed meta update nor, through save_meta_data(), a
+	 * failed insert (measured by the Phase 1B audit, finding B06).
 	 */
 	public static function write( WC_Order $order ): void {
-		/*
-		 * Name and address are JOINED before normalizing, not stored as parts.
-		 * A customer is asked for one name and gives one; searching first and
-		 * last separately would miss "Ayşe Yılmaz" typed as one string, which
-		 * is how support actually types it.
-		 */
-		$single = array(
-			self::META_PHONE   => Normalizer::phone( (string) $order->get_billing_phone() ),
-			self::META_COMPANY => Normalizer::company( (string) $order->get_billing_company() ),
-			self::META_NAME    => Normalizer::name(
-				trim( $order->get_billing_first_name() . ' ' . $order->get_billing_last_name() )
-			),
-			self::META_ADDRESS => Normalizer::address(
-				trim( $order->get_billing_address_1() . ' ' . $order->get_billing_city() )
-			),
-		);
-
-		$changed = false;
+		$single   = self::expected_single( $order );
+		$tracking = self::extract_tracking_numbers( $order );
+		$changed  = false;
 
 		foreach ( $single as $key => $value ) {
-			if ( ! $order->meta_exists( $key ) || (string) $order->get_meta( $key ) !== $value ) {
+			if ( ! $order->meta_exists( $key ) || (string) $order->get_meta( $key, true, 'edit' ) !== $value ) {
 				$order->update_meta_data( $key, $value );
 				$changed = true;
 			}
@@ -177,19 +211,7 @@ final class ShadowIndex {
 		 * removes it from search - a stale tracking number is a wrong answer,
 		 * not a missing one.
 		 */
-		$tracking = self::extract_tracking_numbers( $order );
-		$existing = array();
-
-		$tracking_meta = $order->get_meta( self::META_TRACKING, false );
-		if ( is_array( $tracking_meta ) ) {
-			foreach ( $tracking_meta as $meta ) {
-				if ( is_object( $meta ) && isset( $meta->value ) && is_scalar( $meta->value ) ) {
-					$existing[] = (string) $meta->value;
-				}
-			}
-		}
-
-		if ( $existing !== $tracking ) {
+		if ( self::current_tracking( $order ) !== $tracking ) {
 			$order->delete_meta_data( self::META_TRACKING );
 
 			foreach ( $tracking as $number ) {
@@ -199,30 +221,109 @@ final class ShadowIndex {
 			$changed = true;
 		}
 
+		$stamped = self::INDEX_VERSION === (string) $order->get_meta( self::META_VERSION, true, 'edit' );
+
+		if ( ! $changed && $stamped ) {
+			return;
+		}
+
 		if ( $changed ) {
+			$order->delete_meta_data( self::META_VERSION );
 			self::save_meta_silently( $order );
 		}
 
-		/*
-		 * Stamp the completion/version marker ONLY after every shadow field
-		 * row has been persisted and verified on the order. A partial write
-		 * interrupted after META_PHONE leaves META_VERSION absent so Backfill
-		 * picks the order up again, and bumping INDEX_VERSION re-indexes older
-		 * shadow records cleanly.
-		 */
-		$all_present = true;
+		if ( self::persisted_matches( (int) $order->get_id(), $single, $tracking ) ) {
+			$order->update_meta_data( self::META_VERSION, self::INDEX_VERSION );
+			self::save_meta_silently( $order );
 
-		foreach ( array_keys( $single ) as $key ) {
-			if ( ! $order->meta_exists( $key ) ) {
-				$all_present = false;
-				break;
+			return;
+		}
+
+		// Not verified: the order stays pending and the backfill must look again.
+		Backfill::mark_incomplete();
+	}
+
+	/**
+	 * Tracking numbers currently held on the order object.
+	 *
+	 * @return list<string>
+	 */
+	private static function current_tracking( WC_Order $order ): array {
+		$existing = array();
+		$meta     = $order->get_meta( self::META_TRACKING, false, 'edit' );
+
+		if ( is_array( $meta ) ) {
+			foreach ( $meta as $row ) {
+				if ( is_object( $row ) && isset( $row->value ) && is_scalar( $row->value ) ) {
+					$existing[] = (string) $row->value;
+				}
 			}
 		}
 
-		if ( $all_present && (string) $order->get_meta( self::META_VERSION ) !== self::INDEX_VERSION ) {
-			$order->update_meta_data( self::META_VERSION, self::INDEX_VERSION );
-			self::save_meta_silently( $order );
+		return $existing;
+	}
+
+	/**
+	 * Read the shadow rows back from the authoritative table and compare.
+	 *
+	 * @param array<string, string> $single   Expected single-value rows.
+	 * @param list<string>          $tracking Expected tracking rows.
+	 */
+	private static function persisted_matches( int $order_id, array $single, array $tracking ): bool {
+		global $wpdb;
+
+		if ( $order_id <= 0 ) {
+			return false;
 		}
+
+		$keys         = array_merge( array_keys( $single ), array( self::META_TRACKING ) );
+		$placeholders = implode( ',', array_fill( 0, count( $keys ), '%s' ) );
+
+		if ( class_exists( OrderUtil::class ) && OrderUtil::custom_orders_table_usage_is_enabled() ) {
+			$table = $wpdb->prefix . 'wc_orders_meta';
+
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Read-back of just-written shadow rows; a cache would defeat the check.
+			$rows = $wpdb->get_results(
+				$wpdb->prepare(
+					// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare -- Table name from $wpdb->prefix; %s placeholders built from count($keys).
+					"SELECT meta_key, meta_value FROM {$table} WHERE order_id = %d AND meta_key IN ({$placeholders}) ORDER BY id",
+					array_merge( array( $order_id ), $keys )
+				)
+			);
+		} else {
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Read-back of just-written shadow rows; a cache would defeat the check.
+			$rows = $wpdb->get_results(
+				$wpdb->prepare(
+					// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare -- %s placeholders built from count($keys).
+					"SELECT meta_key, meta_value FROM {$wpdb->postmeta} WHERE post_id = %d AND meta_key IN ({$placeholders}) ORDER BY meta_id",
+					array_merge( array( $order_id ), $keys )
+				)
+			);
+		}
+
+		if ( ! is_array( $rows ) || '' !== $wpdb->last_error ) {
+			return false;
+		}
+
+		$found_single   = array();
+		$found_tracking = array();
+
+		foreach ( $rows as $row ) {
+			if ( self::META_TRACKING === $row->meta_key ) {
+				$found_tracking[] = (string) $row->meta_value;
+			} elseif ( ! array_key_exists( $row->meta_key, $found_single ) ) {
+				$found_single[ $row->meta_key ] = (string) $row->meta_value;
+			} else {
+				return false; // A duplicated single-value row is not a clean index.
+			}
+		}
+
+		ksort( $found_single );
+		ksort( $single );
+		sort( $found_tracking );
+		sort( $tracking );
+
+		return $found_single === $single && $found_tracking === $tracking;
 	}
 
 	/**

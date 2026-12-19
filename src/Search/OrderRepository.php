@@ -87,12 +87,12 @@ final class OrderRepository {
 
 		$order = wc_get_order( $order_id );
 
-		// Exclude WC_Order_Refund (which is not an instance of WC_Order).
-		if ( ! $order instanceof WC_Order ) {
+		// Refunds are not WC_Order; subscriptions are, but are not shop orders.
+		if ( ! $order instanceof WC_Order || 'shop_order' !== $order->get_type() ) {
 			return array();
 		}
 
-		if ( in_array( $order->get_status(), array( 'trash', 'auto-draft' ), true ) ) {
+		if ( ! in_array( 'wc-' . $order->get_status( 'edit' ), self::searchable_statuses(), true ) ) {
 			return array();
 		}
 
@@ -108,13 +108,11 @@ final class OrderRepository {
 	 * @return list<Candidate>
 	 */
 	private function find_by_email( string $email, int $limit ): array {
-		$statuses = array_keys( wc_get_order_statuses() );
-
 		$raw_ids = wc_get_orders(
 			array(
 				'billing_email' => $email,
 				'type'          => 'shop_order',
-				'status'        => $statuses,
+				'status'        => self::searchable_statuses(),
 				'orderby'       => array(
 					'date' => 'DESC',
 					'ID'   => 'DESC',
@@ -152,65 +150,72 @@ final class OrderRepository {
 	}
 
 	/**
+	 * The statuses a search may return - ONE list for every candidate path.
+	 *
+	 * WooCommerce's registered order statuses, less the block checkout's
+	 * draft: an abandoned checkout is not an order, and WooCommerce's own
+	 * order list hides it (show_in_admin_all_list = false). Orders left in a
+	 * status whose plugin was removed are not registered and not searched,
+	 * as WooCommerce does not list them either. (Phase 1B audit, B02.)
+	 *
+	 * @return list<string> Prefixed statuses, e.g. "wc-processing".
+	 */
+	public static function searchable_statuses(): array {
+		$statuses = array_keys( wc_get_order_statuses() );
+
+		return array_values( array_diff( $statuses, array( 'wc-checkout-draft' ) ) );
+	}
+
+	/**
 	 * Query normalized shadow meta across HPOS or legacy tables using explicit
 	 * utf8mb4_bin collation so database accent-insensitive collations never
-	 * collapse distinct characters (e.g. "Şeker" vs "Seker" or "ı" vs "i").
+	 * collapse values the normalizer keeps apart.
+	 *
+	 * An exact match also compares the raw column first, so HPOS's
+	 * (meta_key, meta_value) index can narrow the rows before the binary
+	 * comparison - CONVERT() on the column alone defeats any index (B12).
 	 *
 	 * @return list<Candidate>
 	 */
 	private function find_by_shadow_meta( string $meta_key, string $value, bool $partial, int $limit ): array {
 		global $wpdb;
 
-		$comparison = $partial ? '%' . $wpdb->esc_like( $value ) . '%' : $value;
+		$statuses = self::searchable_statuses();
+
+		if ( array() === $statuses ) {
+			return array();
+		}
 
 		if ( $this->uses_hpos() ) {
-			$orders = $wpdb->prefix . 'wc_orders';
-			$meta   = $wpdb->prefix . 'wc_orders_meta';
-
-			if ( $partial ) {
-				// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Storage-aware shadow meta search on HPOS tables.
-				$rows = $wpdb->get_results(
-					$wpdb->prepare(
-						// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Table names derived from $wpdb->prefix.
-						"SELECT DISTINCT o.id AS order_id, o.date_created_gmt AS created_gmt FROM {$orders} o INNER JOIN {$meta} m ON m.order_id = o.id AND m.meta_key = %s WHERE o.type = 'shop_order' AND o.status NOT IN ('trash', 'auto-draft') AND CONVERT(m.meta_value USING utf8mb4) COLLATE utf8mb4_bin LIKE CONVERT(%s USING utf8mb4) COLLATE utf8mb4_bin ORDER BY o.date_created_gmt DESC, o.id DESC LIMIT %d",
-						$meta_key,
-						$comparison,
-						$limit
-					)
-				);
-			} else {
-				// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Storage-aware shadow meta search on HPOS tables.
-				$rows = $wpdb->get_results(
-					$wpdb->prepare(
-						// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Table names derived from $wpdb->prefix.
-						"SELECT DISTINCT o.id AS order_id, o.date_created_gmt AS created_gmt FROM {$orders} o INNER JOIN {$meta} m ON m.order_id = o.id AND m.meta_key = %s WHERE o.type = 'shop_order' AND o.status NOT IN ('trash', 'auto-draft') AND CONVERT(m.meta_value USING utf8mb4) COLLATE utf8mb4_bin = CONVERT(%s USING utf8mb4) COLLATE utf8mb4_bin ORDER BY o.date_created_gmt DESC, o.id DESC LIMIT %d",
-						$meta_key,
-						$comparison,
-						$limit
-					)
-				);
-			}
-		} elseif ( $partial ) {
-			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Storage-aware shadow meta search on legacy postmeta table.
-			$rows = $wpdb->get_results(
-				$wpdb->prepare(
-					"SELECT DISTINCT p.ID AS order_id, p.post_date_gmt AS created_gmt FROM {$wpdb->posts} p INNER JOIN {$wpdb->postmeta} pm ON pm.post_id = p.ID AND pm.meta_key = %s WHERE p.post_type = 'shop_order' AND p.post_status NOT IN ('trash', 'auto-draft') AND CONVERT(pm.meta_value USING utf8mb4) COLLATE utf8mb4_bin LIKE CONVERT(%s USING utf8mb4) COLLATE utf8mb4_bin ORDER BY p.post_date_gmt DESC, p.ID DESC LIMIT %d",
-					$meta_key,
-					$comparison,
-					$limit
-				)
-			);
+			$sql_from = "{$wpdb->prefix}wc_orders o INNER JOIN {$wpdb->prefix}wc_orders_meta m ON m.order_id = o.id AND m.meta_key = %s";
+			$id_col   = 'o.id';
+			$date_col = 'o.date_created_gmt';
+			$where    = "o.type = 'shop_order' AND o.status IN (%STATUSES%)";
 		} else {
-			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Storage-aware shadow meta search on legacy postmeta table.
-			$rows = $wpdb->get_results(
-				$wpdb->prepare(
-					"SELECT DISTINCT p.ID AS order_id, p.post_date_gmt AS created_gmt FROM {$wpdb->posts} p INNER JOIN {$wpdb->postmeta} pm ON pm.post_id = p.ID AND pm.meta_key = %s WHERE p.post_type = 'shop_order' AND p.post_status NOT IN ('trash', 'auto-draft') AND CONVERT(pm.meta_value USING utf8mb4) COLLATE utf8mb4_bin = CONVERT(%s USING utf8mb4) COLLATE utf8mb4_bin ORDER BY p.post_date_gmt DESC, p.ID DESC LIMIT %d",
-					$meta_key,
-					$comparison,
-					$limit
-				)
-			);
+			$sql_from = "{$wpdb->posts} o INNER JOIN {$wpdb->postmeta} m ON m.post_id = o.ID AND m.meta_key = %s";
+			$id_col   = 'o.ID';
+			$date_col = 'o.post_date_gmt';
+			$where    = "o.post_type = 'shop_order' AND o.post_status IN (%STATUSES%)";
 		}
+
+		$where = str_replace( '%STATUSES%', implode( ',', array_fill( 0, count( $statuses ), '%s' ) ), $where );
+		$bin   = 'CONVERT(m.meta_value USING utf8mb4) COLLATE utf8mb4_bin';
+
+		if ( $partial ) {
+			$match = "{$bin} LIKE CONVERT(%s USING utf8mb4) COLLATE utf8mb4_bin";
+			$args  = array( '%' . $wpdb->esc_like( $value ) . '%' );
+		} else {
+			$match = "m.meta_value = %s AND {$bin} = CONVERT(%s USING utf8mb4) COLLATE utf8mb4_bin";
+			$args  = array( $value, $value );
+		}
+
+		$sql = "SELECT DISTINCT {$id_col} AS order_id, {$date_col} AS created_gmt FROM {$sql_from} WHERE {$where} AND {$match} ORDER BY {$date_col} DESC, {$id_col} DESC LIMIT %d";
+
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Storage-aware shadow meta search; results depend on live order data.
+		$rows = $wpdb->get_results(
+			// phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare -- Identifiers from $wpdb; every value is a placeholder.
+			$wpdb->prepare( $sql, array_merge( array( $meta_key ), $statuses, $args, array( $limit ) ) )
+		);
 
 		return self::rows_to_candidates( is_array( $rows ) ? $rows : array() );
 	}
@@ -225,6 +230,12 @@ final class OrderRepository {
 		global $wpdb;
 
 		$placeholders = implode( ',', array_fill( 0, count( $ids ), '%d' ) );
+		$statuses     = self::searchable_statuses();
+		$status_list  = implode( ',', array_fill( 0, count( $statuses ), '%s' ) );
+
+		if ( array() === $statuses ) {
+			return array();
+		}
 
 		if ( $this->uses_hpos() ) {
 			$orders = $wpdb->prefix . 'wc_orders';
@@ -233,8 +244,8 @@ final class OrderRepository {
 			$rows = $wpdb->get_results(
 				$wpdb->prepare(
 					// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare -- Table name from $wpdb->prefix and %d placeholders built from count($ids).
-					"SELECT id AS order_id, date_created_gmt AS created_gmt FROM {$orders} WHERE id IN ({$placeholders}) AND type = 'shop_order' AND status NOT IN ('trash', 'auto-draft') ORDER BY date_created_gmt DESC, id DESC",
-					$ids
+					"SELECT id AS order_id, date_created_gmt AS created_gmt FROM {$orders} WHERE id IN ({$placeholders}) AND type = 'shop_order' AND status IN ({$status_list}) ORDER BY date_created_gmt DESC, id DESC",
+					array_merge( $ids, $statuses )
 				)
 			);
 		} else {
@@ -242,8 +253,8 @@ final class OrderRepository {
 			$rows = $wpdb->get_results(
 				$wpdb->prepare(
 					// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare -- %d placeholders built from count($ids).
-					"SELECT ID AS order_id, post_date_gmt AS created_gmt FROM {$wpdb->posts} WHERE ID IN ({$placeholders}) AND post_type = 'shop_order' AND post_status NOT IN ('trash', 'auto-draft') ORDER BY post_date_gmt DESC, ID DESC",
-					$ids
+					"SELECT ID AS order_id, post_date_gmt AS created_gmt FROM {$wpdb->posts} WHERE ID IN ({$placeholders}) AND post_type = 'shop_order' AND post_status IN ({$status_list}) ORDER BY post_date_gmt DESC, ID DESC",
+					array_merge( $ids, $statuses )
 				)
 			);
 		}

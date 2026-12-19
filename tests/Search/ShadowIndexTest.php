@@ -35,8 +35,8 @@ final class ShadowIndexTest extends WP_UnitTestCase {
 
 		self::assertInstanceOf( WC_Order::class, $fresh );
 		self::assertSame( '+905321234567', $fresh->get_meta( ShadowIndex::META_PHONE ) );
-		self::assertSame( 'mhmtest-istanbul ışık ltd', $fresh->get_meta( ShadowIndex::META_COMPANY ) );
-		self::assertSame( 'ayşe ışık', $fresh->get_meta( ShadowIndex::META_NAME ) );
+		self::assertSame( 'mhmtest-istanbul isik ltd', $fresh->get_meta( ShadowIndex::META_COMPANY ) );
+		self::assertSame( 'ayse isik', $fresh->get_meta( ShadowIndex::META_NAME ) );
 		self::assertSame( 'istiklal cad. 10 istanbul', $fresh->get_meta( ShadowIndex::META_ADDRESS ) );
 	}
 

@@ -28,8 +28,34 @@ final class Backfill {
 
 	public const DEFAULT_BATCH_SIZE = 200;
 
+	/**
+	 * Holds INDEX_VERSION once every order carries it. Without it every admin
+	 * page counted the whole order table twice, forever (Phase 1B audit, B11).
+	 * Cleared by activation, by a failed shadow write and by reset_progress().
+	 */
+	public const OPTION_DONE = 'mhmorderfinder_backfill_done';
+
+	/**
+	 * Orders that could not be loaded or verified in this index version. They
+	 * are skipped, so a stuck order cannot hold back older ones (B09).
+	 */
+	public const OPTION_FAILED = 'mhmorderfinder_backfill_failed';
+
+	/**
+	 * GMT time of the last deactivation. Orders edited after it carry a stale
+	 * shadow, because nothing listened while the plugin was off (B07).
+	 */
+	public const OPTION_DEACTIVATED_AT = 'mhmorderfinder_deactivated_at';
+
+	private const FAILED_CAP = 500;
+
+	/**
+	 * One count per request: admin_init and admin_notices both ask.
+	 */
+	private static ?int $request_count = null;
+
 	public static function hook(): void {
-		// phpcs:ignore WordPress.WP.CronInterval.CronSchedulesInterval -- Temporary 5-minute backfill schedule; self-unschedules once pending_count() reaches zero.
+		// phpcs:ignore WordPress.WP.CronInterval.CronSchedulesInterval -- Temporary 5-minute backfill schedule; self-unschedules once the index is complete.
 		add_filter( 'cron_schedules', array( self::class, 'register_cron_schedule' ) );
 		add_action( self::CRON_HOOK, array( self::class, 'handle_cron' ) );
 		add_action( 'admin_init', array( self::class, 'maybe_schedule_in_admin' ) );
@@ -54,43 +80,49 @@ final class Backfill {
 	}
 
 	/**
-	 * Count non-trashed orders that do not yet carry the current shadow index
-	 * completion/version marker.
+	 * Orders still to index, for display. 0 once the index is complete.
 	 */
 	public static function pending_count(): int {
-		global $wpdb;
-
-		if ( self::uses_hpos() ) {
-			$orders = $wpdb->prefix . 'wc_orders';
-			$meta   = $wpdb->prefix . 'wc_orders_meta';
-
-			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Live backfill progress count against HPOS orders tables.
-			$count = $wpdb->get_var(
-				$wpdb->prepare(
-					// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Table names derived from $wpdb->prefix.
-					"SELECT COUNT(*) FROM {$orders} o LEFT JOIN {$meta} m ON m.order_id = o.id AND m.meta_key = %s AND m.meta_value = %s WHERE o.type = 'shop_order' AND o.status NOT IN ('trash', 'auto-draft') AND m.id IS NULL",
-					ShadowIndex::META_VERSION,
-					ShadowIndex::INDEX_VERSION
-				)
-			);
-
-			return (int) $count;
+		if ( self::is_marked_done() ) {
+			return 0;
 		}
 
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Live backfill progress count against legacy postmeta table.
-		$count = $wpdb->get_var(
-			$wpdb->prepare(
-				"SELECT COUNT(*) FROM {$wpdb->posts} p LEFT JOIN {$wpdb->postmeta} pm ON pm.post_id = p.ID AND pm.meta_key = %s AND pm.meta_value = %s WHERE p.post_type = 'shop_order' AND p.post_status NOT IN ('trash', 'auto-draft') AND pm.meta_id IS NULL",
-				ShadowIndex::META_VERSION,
-				ShadowIndex::INDEX_VERSION
-			)
-		);
-
-		return (int) $count;
+		return max( 0, (int) self::count_pending() );
 	}
 
+	/**
+	 * Complete only when a count SUCCEEDED and found nothing. A failed query is
+	 * not "nothing pending" (B10): wpdb returns null on error.
+	 */
 	public static function is_complete(): bool {
-		return 0 === self::pending_count();
+		if ( self::is_marked_done() ) {
+			return true;
+		}
+
+		if ( 0 !== self::count_pending() ) {
+			return false;
+		}
+
+		update_option( self::OPTION_DONE, ShadowIndex::INDEX_VERSION, true );
+
+		return true;
+	}
+
+	/**
+	 * Forget all progress: the next check counts the order table again.
+	 */
+	public static function reset_progress(): void {
+		delete_option( self::OPTION_DONE );
+		delete_option( self::OPTION_FAILED );
+		self::$request_count = null;
+	}
+
+	/**
+	 * A shadow write that could not be verified reopens the backfill.
+	 */
+	public static function mark_incomplete(): void {
+		delete_option( self::OPTION_DONE );
+		self::$request_count = null;
 	}
 
 	/**
@@ -103,17 +135,52 @@ final class Backfill {
 
 		$ids       = self::pending_order_ids( $size );
 		$processed = 0;
+		$failed    = array();
 
 		foreach ( $ids as $order_id ) {
 			$order = wc_get_order( $order_id );
 
-			if ( $order instanceof WC_Order ) {
+			if ( ShadowIndex::is_indexable( $order ) ) {
 				ShadowIndex::write( $order );
-				++$processed;
+
+				if ( ShadowIndex::INDEX_VERSION === (string) $order->get_meta( ShadowIndex::META_VERSION, true, 'edit' ) ) {
+					++$processed;
+					continue;
+				}
 			}
+
+			$failed[] = $order_id;
 		}
 
+		if ( array() !== $failed ) {
+			self::remember_failed( $failed );
+		}
+
+		self::$request_count = null;
+
 		return $processed;
+	}
+
+	/**
+	 * Activation: orders edited while the plugin was off are indexed again.
+	 */
+	public static function on_activation(): void {
+		$since = get_option( self::OPTION_DEACTIVATED_AT );
+
+		if ( is_string( $since ) && '' !== $since && function_exists( 'wc_get_order' ) ) {
+			self::invalidate_modified_since( $since );
+		}
+
+		delete_option( self::OPTION_DEACTIVATED_AT );
+		self::reset_progress();
+	}
+
+	/**
+	 * Deactivation: stop the cron and remember when listening stopped.
+	 */
+	public static function on_deactivation(): void {
+		self::unschedule();
+		update_option( self::OPTION_DEACTIVATED_AT, gmdate( 'Y-m-d H:i:s' ), false );
 	}
 
 	/**
@@ -193,6 +260,97 @@ final class Backfill {
 		);
 	}
 
+	private static function is_marked_done(): bool {
+		return ShadowIndex::INDEX_VERSION === (string) get_option( self::OPTION_DONE, '' );
+	}
+
+	/**
+	 * Order IDs that failed in the current index version.
+	 *
+	 * @return list<int>
+	 */
+	private static function failed_ids(): array {
+		$stored = get_option( self::OPTION_FAILED, array() );
+
+		if ( ! is_array( $stored ) || ( $stored['version'] ?? '' ) !== ShadowIndex::INDEX_VERSION || ! is_array( $stored['ids'] ?? null ) ) {
+			return array();
+		}
+
+		return array_values( array_filter( array_map( 'intval', $stored['ids'] ), static fn( int $id ): bool => $id > 0 ) );
+	}
+
+	/**
+	 * @param list<int> $ids Newly failed order IDs.
+	 */
+	private static function remember_failed( array $ids ): void {
+		$all = array_slice( array_values( array_unique( array_merge( self::failed_ids(), $ids ) ) ), 0, self::FAILED_CAP );
+
+		update_option(
+			self::OPTION_FAILED,
+			array(
+				'version' => ShadowIndex::INDEX_VERSION,
+				'ids'     => $all,
+			),
+			false
+		);
+	}
+
+	/**
+	 * Shared FROM/WHERE for "orders without the current version marker".
+	 *
+	 * @return array{0: string, 1: list<int|string>, 2: string} SQL tail, its values, ID column.
+	 */
+	private static function pending_sql(): array {
+		global $wpdb;
+
+		$failed = self::failed_ids();
+		$skip   = array() !== $failed ? ' AND %ID% NOT IN (' . implode( ',', array_fill( 0, count( $failed ), '%d' ) ) . ')' : '';
+
+		if ( self::uses_hpos() ) {
+			$sql = "FROM {$wpdb->prefix}wc_orders o LEFT JOIN {$wpdb->prefix}wc_orders_meta m ON m.order_id = o.id AND m.meta_key = %s AND m.meta_value = %s WHERE o.type = 'shop_order' AND o.status NOT IN ('trash', 'auto-draft') AND m.id IS NULL" . $skip;
+			$id  = 'o.id';
+		} else {
+			$sql = "FROM {$wpdb->posts} o LEFT JOIN {$wpdb->postmeta} m ON m.post_id = o.ID AND m.meta_key = %s AND m.meta_value = %s WHERE o.post_type = 'shop_order' AND o.post_status NOT IN ('trash', 'auto-draft') AND m.meta_id IS NULL" . $skip;
+			$id  = 'o.ID';
+		}
+
+		return array(
+			str_replace( '%ID%', $id, $sql ),
+			array_merge( array( ShadowIndex::META_VERSION, ShadowIndex::INDEX_VERSION ), $failed ),
+			$id,
+		);
+	}
+
+	/**
+	 * Live count of pending orders; null when the query failed.
+	 */
+	private static function count_pending(): ?int {
+		global $wpdb;
+
+		if ( null !== self::$request_count ) {
+			return self::$request_count;
+		}
+
+		list( $tail, $args ) = self::pending_sql();
+
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Live backfill progress.
+		$count = $wpdb->get_var(
+			$wpdb->prepare(
+				// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare -- $tail is built in pending_sql() from $wpdb identifiers and %s/%d placeholders only.
+				"SELECT COUNT(*) {$tail}",
+				$args
+			)
+		);
+
+		if ( null === $count || '' !== $wpdb->last_error ) {
+			return null;
+		}
+
+		self::$request_count = (int) $count;
+
+		return self::$request_count;
+	}
+
 	/**
 	 * Fetch up to $limit pending order IDs, newest first.
 	 *
@@ -201,33 +359,48 @@ final class Backfill {
 	private static function pending_order_ids( int $limit ): array {
 		global $wpdb;
 
-		if ( self::uses_hpos() ) {
-			$orders = $wpdb->prefix . 'wc_orders';
-			$meta   = $wpdb->prefix . 'wc_orders_meta';
+		list( $tail, $args, $id ) = self::pending_sql();
 
-			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Batched backfill ID lookup against HPOS orders tables.
-			$rows = $wpdb->get_col(
-				$wpdb->prepare(
-					// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Table names derived from $wpdb->prefix.
-					"SELECT o.id FROM {$orders} o LEFT JOIN {$meta} m ON m.order_id = o.id AND m.meta_key = %s AND m.meta_value = %s WHERE o.type = 'shop_order' AND o.status NOT IN ('trash', 'auto-draft') AND m.id IS NULL ORDER BY o.id DESC LIMIT %d",
-					ShadowIndex::META_VERSION,
-					ShadowIndex::INDEX_VERSION,
-					$limit
-				)
-			);
-		} else {
-			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Batched backfill ID lookup against legacy postmeta table.
-			$rows = $wpdb->get_col(
-				$wpdb->prepare(
-					"SELECT p.ID FROM {$wpdb->posts} p LEFT JOIN {$wpdb->postmeta} pm ON pm.post_id = p.ID AND pm.meta_key = %s AND pm.meta_value = %s WHERE p.post_type = 'shop_order' AND p.post_status NOT IN ('trash', 'auto-draft') AND pm.meta_id IS NULL ORDER BY p.ID DESC LIMIT %d",
-					ShadowIndex::META_VERSION,
-					ShadowIndex::INDEX_VERSION,
-					$limit
-				)
-			);
-		}
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Batched backfill ID lookup.
+		$rows = $wpdb->get_col(
+			$wpdb->prepare(
+				// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- $id and $tail come from pending_sql(): $wpdb identifiers and placeholders only.
+				"SELECT {$id} {$tail} ORDER BY {$id} DESC LIMIT %d",
+				array_merge( $args, array( $limit ) )
+			)
+		);
 
 		return array_values( array_map( 'intval', is_array( $rows ) ? $rows : array() ) );
+	}
+
+	/**
+	 * Remove the version marker from orders edited at or after $since (GMT).
+	 */
+	private static function invalidate_modified_since( string $since ): void {
+		global $wpdb;
+
+		if ( self::uses_hpos() ) {
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- One-off activation reconciliation.
+			$wpdb->query(
+				$wpdb->prepare(
+					// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Table names derived from $wpdb->prefix.
+					"DELETE m FROM {$wpdb->prefix}wc_orders_meta m INNER JOIN {$wpdb->prefix}wc_orders o ON o.id = m.order_id WHERE m.meta_key = %s AND o.date_updated_gmt >= %s",
+					ShadowIndex::META_VERSION,
+					$since
+				)
+			);
+
+			return;
+		}
+
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- One-off activation reconciliation.
+		$wpdb->query(
+			$wpdb->prepare(
+				"DELETE m FROM {$wpdb->postmeta} m INNER JOIN {$wpdb->posts} p ON p.ID = m.post_id WHERE m.meta_key = %s AND p.post_type = 'shop_order' AND p.post_modified_gmt >= %s",
+				ShadowIndex::META_VERSION,
+				$since
+			)
+		);
 	}
 
 	private static function uses_hpos(): bool {

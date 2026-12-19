@@ -20,18 +20,56 @@ use PHPUnit\Framework\TestCase;
 final class NormalizerTest extends TestCase {
 
 	/**
-	 * Turns red if: the Turkish case-fold mapping is removed and mb_strtolower
-	 * runs alone.
+	 * Decision K-001 (2026-12-19, product owner): I, ı, İ and i are ONE letter
+	 * for comparison. Measured: "IBRAHIM YILMAZ" stored in ASCII capitals was
+	 * not found by "ibrahim yilmaz", because I folded to dotless ı. A missing
+	 * order is invisible to support; an extra row is not.
+	 *
+	 * Turns red if: the fold maps I to ı again, or ı is left unfolded.
 	 */
-	public function test_turkish_dotted_and_dotless_i_do_not_collide(): void {
-		self::assertSame( 'ısık', Normalizer::company( 'ISIK' ) );
-		self::assertSame( 'işik', Normalizer::company( 'İŞİK' ) );
+	public function test_dotted_and_dotless_i_compare_as_one_letter(): void {
+		self::assertSame( Normalizer::name( 'ibrahim yilmaz' ), Normalizer::name( 'IBRAHIM YILMAZ' ) );
+		self::assertSame( Normalizer::name( 'ibrahim yilmaz' ), Normalizer::name( 'İbrahim Yılmaz' ) );
+		self::assertSame( Normalizer::company( 'ikea' ), Normalizer::company( 'IKEA' ) );
+		self::assertSame( Normalizer::address( 'istiklal' ), Normalizer::address( 'ISTIKLAL' ) );
+		self::assertSame( 'isik', Normalizer::company( 'ISIK' ) );
+		self::assertSame( 'isik', Normalizer::company( 'IŞIK' ) );
+		self::assertSame( 'isik', Normalizer::company( 'İŞİK' ) );
+		self::assertSame( 'isik', Normalizer::company( 'ışık' ) );
+	}
 
-		self::assertNotSame(
-			Normalizer::company( 'MHMTEST-Isik' ),
-			Normalizer::company( 'MHMTEST-İşik' ),
-			'Two different companies folded together; search would return the wrong one.'
-		);
+	/**
+	 * Decision K-003 (2026-12-19): Turkish letters compare as their ASCII base.
+	 * Measured: "Çağrı" was not found by "cagri", "Şeker" not by "seker".
+	 *
+	 * Turns red if: any of ç ğ ö ş ü â î û is left out of the fold.
+	 */
+	public function test_turkish_letters_compare_as_their_ascii_base(): void {
+		self::assertSame( Normalizer::name( 'cagri' ), Normalizer::name( 'Çağrı' ) );
+		self::assertSame( Normalizer::company( 'seker' ), Normalizer::company( 'ŞEKER' ) );
+		self::assertSame( Normalizer::name( 'Ozgur Gul' ), Normalizer::name( 'Özgür Gül' ) );
+		self::assertSame( Normalizer::name( 'kazim' ), Normalizer::name( 'Kâzım' ) );
+		self::assertSame( 'cgosuaiu', Normalizer::company( 'ÇĞÖŞÜÂÎÛ' ) );
+	}
+
+	/**
+	 * Non-Turkish letters are not folded: the decision is about Turkish.
+	 */
+	public function test_other_letters_keep_their_marks(): void {
+		self::assertNotSame( Normalizer::company( 'café' ), Normalizer::company( 'cafe' ) );
+	}
+
+	/**
+	 * Hangul conjoining jamo carry no combining mark, yet NFC composes them.
+	 *
+	 * Turns red if: a combining-mark pre-check returns early again.
+	 */
+	public function test_text_without_combining_marks_is_still_composed(): void {
+		if ( ! function_exists( 'normalizer_normalize' ) ) {
+			self::markTestSkipped( 'ext-intl not loaded; the fallback covers U+0080..U+04FF only.' );
+		}
+
+		self::assertSame( Normalizer::company( "\u{AC00}bc" ), Normalizer::company( "\u{1100}\u{1161}BC" ) );
 	}
 
 	/**
@@ -42,9 +80,9 @@ final class NormalizerTest extends TestCase {
 	public function test_decomposed_turkish_dotted_i_folds_cleanly(): void {
 		$decomposed = "I\u{0307}S\u{0327}IK"; // NFD "İŞIK".
 
-		self::assertSame( 'işık', Normalizer::company( $decomposed ) );
-		self::assertSame( 'işık', Normalizer::name( $decomposed ) );
-		self::assertSame( 'işık', Normalizer::address( $decomposed ) );
+		self::assertSame( 'isik', Normalizer::company( $decomposed ) );
+		self::assertSame( 'isik', Normalizer::name( $decomposed ) );
+		self::assertSame( 'isik', Normalizer::address( $decomposed ) );
 		self::assertSame(
 			Normalizer::company( 'İŞIK ÖZGÜR ÇELİK ĞÜL' ),
 			Normalizer::company( "I\u{0307}S\u{0327}IK O\u{0308}ZGU\u{0308}R C\u{0327}ELI\u{0307}K G\u{0306}U\u{0308}L" )
@@ -79,42 +117,63 @@ final class NormalizerTest extends TestCase {
 		self::assertSame( Normalizer::company( '  Acme  Ltd ' ), Normalizer::company( 'acme ltd' ) );
 	}
 
+	public function test_a_trunk_zero_in_brackets_after_the_country_code_is_dropped(): void {
+		self::assertSame( '+905321234567', Normalizer::phone( '+90 (0)532 123 45 67', '+90' ) );
+		self::assertSame( '+905321234567', Normalizer::phone( '0090 (0) 532 123 45 67', '+1' ) );
+	}
+
 	public function test_name_and_address_share_the_turkish_folding_contract(): void {
-		self::assertSame( 'ayşe ışık', Normalizer::name( '  AYŞE  IŞIK ' ) );
-		self::assertNotSame( Normalizer::name( 'ISIK' ), Normalizer::name( 'İŞİK' ) );
+		self::assertSame( 'ayse isik', Normalizer::name( '  AYŞE  IŞIK ' ) );
+		self::assertSame( Normalizer::name( 'ISIK' ), Normalizer::name( 'İSİK' ) );
 
 		self::assertSame( 'istiklal cad. istanbul', Normalizer::address( '  İSTİKLAL  CAD.   İSTANBUL ' ) );
-		self::assertNotSame( Normalizer::address( 'ISIK SK' ), Normalizer::address( 'İŞİK SK' ) );
+		self::assertSame( Normalizer::address( 'ISTIKLAL CAD' ), Normalizer::address( 'İSTİKLAL CAD' ) );
 	}
 
 	/**
-	 * Only the forms the contract names: local trunk 0, +90, and 0090.
+	 * Explicit international forms win over the country: +90 and 0090.
 	 */
 	public function test_turkish_phone_forms_collapse(): void {
 		$expected = '+905321234567';
 
-		foreach ( array( '0532 123 45 67', '+90 532 123 45 67', '0090 532 123 45 67' ) as $form ) {
-			self::assertSame( $expected, Normalizer::phone( $form ), "Failed on: {$form}" );
+		foreach ( array( '0532 123 45 67', '+90 532 123 45 67', '0090 532 123 45 67', '532 123 45 67', '905321234567' ) as $form ) {
+			self::assertSame( $expected, Normalizer::phone( $form, '+90' ), "Failed on: {$form}" );
 		}
+
+		self::assertSame( $expected, Normalizer::phone( '+90 532 123 45 67', '+44' ), 'An explicit + must not be re-prefixed.' );
+		self::assertSame( $expected, Normalizer::phone( '0090 532 123 45 67', '+1' ) );
 	}
 
 	/**
-	 * A bare national number without a trunk prefix is NOT guessed at.
+	 * Decision K-001 (2026-12-19): a number without a prefix belongs to the
+	 * country it was given in - the order's billing country when stored, the
+	 * store's country when searched. Measured before: "5329871234" stored was
+	 * not found by "0532 987 12 34", and the reverse.
 	 *
-	 * Turns red if: someone adds "10 digits starting with 5 means +90". That is
-	 * a contract change - guessing a country code mismatches real numbers.
+	 * Turns red if: the country calling code is ignored for bare or trunk-0 numbers.
 	 */
-	public function test_a_number_without_a_country_or_trunk_prefix_is_left_alone(): void {
-		self::assertSame( '+5321234567', Normalizer::phone( '532-123-4567' ) );
+	public function test_a_bare_or_trunk_number_takes_the_given_country_code(): void {
+		self::assertSame( '+905321234567', Normalizer::phone( '532-123-4567', '+90' ) );
+		self::assertSame( '+447700900123', Normalizer::phone( '07700 900123', '+44' ) );
+		self::assertSame( '+12125551234', Normalizer::phone( '(212) 555-1234', '+1' ) );
+		self::assertSame( '+12125551234', Normalizer::phone( '1 212 555 1234', '+1' ) );
+	}
+
+	/**
+	 * With no known country nothing is guessed: digits are kept as typed.
+	 */
+	public function test_without_a_country_a_number_is_left_alone(): void {
+		self::assertSame( '+5321234567', Normalizer::phone( '532-123-4567', '' ) );
+		self::assertSame( '+05321234567', Normalizer::phone( '0532-123-4567', '' ) );
 	}
 
 	public function test_empty_or_non_digit_phone_returns_empty_string(): void {
-		self::assertSame( '', Normalizer::phone( '' ) );
-		self::assertSame( '', Normalizer::phone( '---' ) );
+		self::assertSame( '', Normalizer::phone( '', '+90' ) );
+		self::assertSame( '', Normalizer::phone( '---', '+90' ) );
 	}
 
 	public function test_different_phone_numbers_stay_apart(): void {
-		self::assertNotSame( Normalizer::phone( '0532 123 45 67' ), Normalizer::phone( '0532 123 45 68' ) );
+		self::assertNotSame( Normalizer::phone( '0532 123 45 67', '+90' ), Normalizer::phone( '0532 123 45 68', '+90' ) );
 	}
 
 	public function test_email_case_and_padding_collapse(): void {
@@ -123,7 +182,21 @@ final class NormalizerTest extends TestCase {
 
 	public function test_order_number_keeps_only_digits(): void {
 		self::assertSame( '1234', Normalizer::order_number( '#1234' ) );
+		self::assertSame( '1234', Normalizer::order_number( ' # 1234 ' ) );
 		self::assertSame( '', Normalizer::order_number( '---' ) );
+	}
+
+	/**
+	 * Phase 1B audit S04: an order number is read only from a term that IS a
+	 * number. "ali42@example.com" put unrelated order #42 at the top, above
+	 * the real e-mail match, because priority 1 outranks priority 4.
+	 *
+	 * Turns red if: digits are pulled out of any text again.
+	 */
+	public function test_digits_inside_other_text_are_not_an_order_number(): void {
+		foreach ( array( 'ali42@example.com', 'Ayşe 2', 'Atatürk Cad. 15', 'JD0146' ) as $term ) {
+			self::assertSame( '', Normalizer::order_number( $term ), "Failed on: {$term}" );
+		}
 	}
 
 	/**

@@ -141,55 +141,85 @@ final class OrderRepositoryTest extends WP_UnitTestCase {
 		self::assertContains( $order->get_id(), self::ids( $hits ) );
 	}
 
-	public function test_a_different_turkish_company_is_not_matched(): void {
-		$order = new WC_Order();
-		$order->set_billing_company( 'MHMTEST-Isik' );
-		$order->save();
-
-		$hits = $this->repo()->find( 'company', Normalizer::company( 'İşık' ), true, 200 );
-		self::assertNotContains( $order->get_id(), self::ids( $hits ) );
-	}
-
 	/**
-	 * Normalized shadow text comparisons must be collation-independent so an
-	 * accent-insensitive DB collation (e.g. utf8mb4_unicode_520_ci) never
-	 * collapses "Seker" with "Şeker" across any of the three text fields.
+	 * Decisions K-002/K-003 (2026-12-19), end to end through the database in
+	 * both directions and all three text fields: Turkish spelled with or
+	 * without its letters finds the same order.
 	 *
-	 * Turns red if: utf8mb4_bin comparison is removed from find_by_shadow_meta().
+	 * Turns red if: the letter fold is dropped on either the stored or the
+	 * searched side.
 	 */
-	public function test_accented_and_unaccented_text_do_not_collide_across_text_fields(): void {
+	public function test_turkish_and_ascii_spellings_find_each_other_across_text_fields(): void {
 		$plain = new WC_Order();
-		$plain->set_billing_first_name( 'Seker' );
-		$plain->set_billing_last_name( 'Cicek' );
+		$plain->set_billing_first_name( 'IBRAHIM' );
+		$plain->set_billing_last_name( 'CICEK' );
 		$plain->set_billing_company( 'MHMTEST-Seker Ozel Ltd' );
 		$plain->set_billing_address_1( 'Uzum Ogul Sk 1' );
 		$plain->set_billing_city( 'Izmir' );
 		$plain->save();
 
+		$turkish = new WC_Order();
+		$turkish->set_billing_first_name( 'İbrahim' );
+		$turkish->set_billing_last_name( 'Çiçek' );
+		$turkish->set_billing_company( 'MHMTEST-Şeker Özel Ltd' );
+		$turkish->set_billing_address_1( 'Üzüm Oğul Sk 1' );
+		$turkish->set_billing_city( 'İzmir' );
+		$turkish->save();
+
+		$repo = $this->repo();
+
+		foreach ( array( 'ibrahim çiçek', 'IBRAHIM CICEK', 'İbrahim Çiçek' ) as $term ) {
+			$ids = self::ids( $repo->find( 'name', Normalizer::name( $term ), true, 200 ) );
+			self::assertContains( $plain->get_id(), $ids, "name: {$term}" );
+			self::assertContains( $turkish->get_id(), $ids, "name: {$term}" );
+		}
+
+		foreach ( array( 'seker ozel', 'ŞEKER ÖZEL' ) as $term ) {
+			$ids = self::ids( $repo->find( 'company', Normalizer::company( $term ), true, 200 ) );
+			self::assertContains( $plain->get_id(), $ids, "company: {$term}" );
+			self::assertContains( $turkish->get_id(), $ids, "company: {$term}" );
+		}
+
+		foreach ( array( 'uzum ogul', 'ÜZÜM OĞUL' ) as $term ) {
+			$ids = self::ids( $repo->find( 'address', Normalizer::address( $term ), true, 200 ) );
+			self::assertContains( $plain->get_id(), $ids, "address: {$term}" );
+			self::assertContains( $turkish->get_id(), $ids, "address: {$term}" );
+		}
+	}
+
+	/**
+	 * Shadow comparisons stay collation-independent for every letter the
+	 * normalizer keeps apart. An accent-insensitive DB collation (e.g.
+	 * utf8mb4_unicode_520_ci) would otherwise collapse "Café" into "Cafe".
+	 *
+	 * Turns red if: utf8mb4_bin comparison is removed from find_by_shadow_meta().
+	 */
+	public function test_letters_the_normalizer_keeps_apart_do_not_collide_in_the_database(): void {
+		$plain = new WC_Order();
+		$plain->set_billing_first_name( 'Rene' );
+		$plain->set_billing_last_name( 'Pena' );
+		$plain->set_billing_company( 'MHMTEST-Cafe Ltd' );
+		$plain->set_billing_address_1( 'Rue Elysee 1' );
+		$plain->set_billing_city( 'Paris' );
+		$plain->save();
+
 		$accented = new WC_Order();
-		$accented->set_billing_first_name( 'Şeker' );
-		$accented->set_billing_last_name( 'Çiçek' );
-		$accented->set_billing_company( 'MHMTEST-Şeker Özel Ltd' );
-		$accented->set_billing_address_1( 'Üzüm Oğul Sk 1' );
-		$accented->set_billing_city( 'İzmir' );
+		$accented->set_billing_first_name( 'René' );
+		$accented->set_billing_last_name( 'Peña' );
+		$accented->set_billing_company( 'MHMTEST-Café Ltd' );
+		$accented->set_billing_address_1( 'Rue Élysée 1' );
+		$accented->set_billing_city( 'Paris' );
 		$accented->save();
 
 		$repo = $this->repo();
 
-		// Positive controls: accented queries find the accented order.
-		self::assertContains( $accented->get_id(), self::ids( $repo->find( 'name', Normalizer::name( 'Şeker Çiçek' ), true, 200 ) ) );
-		self::assertContains( $accented->get_id(), self::ids( $repo->find( 'company', Normalizer::company( 'Şeker Özel' ), true, 200 ) ) );
-		self::assertContains( $accented->get_id(), self::ids( $repo->find( 'address', Normalizer::address( 'Üzüm Oğul' ), true, 200 ) ) );
-
-		// Negative controls: accented queries MUST NOT match the unaccented order.
-		self::assertNotContains( $plain->get_id(), self::ids( $repo->find( 'name', Normalizer::name( 'Şeker' ), true, 200 ) ) );
-		self::assertNotContains( $plain->get_id(), self::ids( $repo->find( 'company', Normalizer::company( 'Şeker' ), true, 200 ) ) );
-		self::assertNotContains( $plain->get_id(), self::ids( $repo->find( 'address', Normalizer::address( 'Üzüm' ), true, 200 ) ) );
-
-		// Reverse negative controls: unaccented queries MUST NOT match the accented order.
-		self::assertNotContains( $accented->get_id(), self::ids( $repo->find( 'name', Normalizer::name( 'Seker' ), true, 200 ) ) );
-		self::assertNotContains( $accented->get_id(), self::ids( $repo->find( 'company', Normalizer::company( 'Seker' ), true, 200 ) ) );
-		self::assertNotContains( $accented->get_id(), self::ids( $repo->find( 'address', Normalizer::address( 'Uzum' ), true, 200 ) ) );
+		self::assertContains( $accented->get_id(), self::ids( $repo->find( 'name', Normalizer::name( 'René Peña' ), true, 200 ) ) );
+		self::assertNotContains( $plain->get_id(), self::ids( $repo->find( 'name', Normalizer::name( 'René Peña' ), true, 200 ) ) );
+		self::assertNotContains( $accented->get_id(), self::ids( $repo->find( 'name', Normalizer::name( 'Rene Pena' ), true, 200 ) ) );
+		self::assertNotContains( $plain->get_id(), self::ids( $repo->find( 'company', Normalizer::company( 'Café' ), true, 200 ) ) );
+		self::assertNotContains( $accented->get_id(), self::ids( $repo->find( 'company', Normalizer::company( 'Cafe' ), true, 200 ) ) );
+		self::assertNotContains( $plain->get_id(), self::ids( $repo->find( 'address', Normalizer::address( 'Élysée' ), true, 200 ) ) );
+		self::assertNotContains( $accented->get_id(), self::ids( $repo->find( 'address', Normalizer::address( 'Elysee' ), true, 200 ) ) );
 	}
 
 	/**

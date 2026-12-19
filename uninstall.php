@@ -16,11 +16,11 @@ if ( ! defined( 'WP_UNINSTALL_PLUGIN' ) ) {
 	exit;
 }
 
-if ( ! function_exists( 'mhmorderfinder_uninstall' ) ) {
+if ( ! function_exists( 'mhmorderfinder_uninstall_site' ) ) {
 	/**
-	 * Remove plugin-owned normalized shadow meta from both legacy and HPOS tables.
+	 * Remove plugin-owned shadow meta, options and cron from the CURRENT site.
 	 */
-	function mhmorderfinder_uninstall(): void {
+	function mhmorderfinder_uninstall_site(): void {
 		global $wpdb;
 
 		$shadow_keys = array(
@@ -55,7 +55,50 @@ if ( ! function_exists( 'mhmorderfinder_uninstall' ) ) {
 			}
 		}
 
+		foreach ( array( 'mhmorderfinder_backfill_done', 'mhmorderfinder_backfill_failed', 'mhmorderfinder_deactivated_at' ) as $option ) {
+			delete_option( $option );
+		}
+
 		wp_clear_scheduled_hook( 'mhmorderfinder_backfill' );
+	}
+}
+
+if ( ! function_exists( 'mhmorderfinder_uninstall' ) ) {
+	/**
+	 * Every site of a network, then the network-wide user meta once.
+	 *
+	 * The uninstall.php file runs once per network, in the main site's context; a
+	 * network-activated plugin has shadow rows and a cron event on every site
+	 * (Phase 1B audit, B13).
+	 */
+	function mhmorderfinder_uninstall(): void {
+		if ( is_multisite() ) {
+			$offset = 0;
+
+			do {
+				$site_ids = get_sites(
+					array(
+						'fields' => 'ids',
+						'number' => 100,
+						'offset' => $offset,
+					)
+				);
+
+				$page_size = count( $site_ids );
+
+				foreach ( $site_ids as $site_id ) {
+					switch_to_blog( (int) $site_id );
+					mhmorderfinder_uninstall_site();
+					restore_current_blog();
+				}
+
+				$offset += 100;
+			} while ( 100 === $page_size );
+		} else {
+			mhmorderfinder_uninstall_site();
+		}
+
+		// User meta is one table for the whole network.
 		delete_metadata( 'user', 0, '_mhmorderfinder_dismissed_company_notice', '', true );
 	}
 }

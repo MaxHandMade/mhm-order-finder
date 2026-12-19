@@ -53,10 +53,10 @@ final class Query {
 					continue;
 				}
 
-				// Length is measured on what will be COMPARED, and for phone
-				// that means digits - the leading "+" is not a character the
-				// user typed.
-				$measurable = 'phone' === $field->name() ? ltrim( $value, '+' ) : $value;
+				// Phone length counts the digits the user TYPED: the "+" and the
+				// country code the normalizer may add (K-001) are not input, and
+				// must not lift "12345" over the 6-digit minimum.
+				$measurable = 'phone' === $field->name() ? (string) preg_replace( '/\D+/u', '', $trimmed ) : $value;
 
 				if ( mb_strlen( $measurable, 'UTF-8' ) >= $field->min_length() ) {
 					$searchable[ $field->name() ] = $value;

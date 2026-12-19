@@ -226,7 +226,8 @@ function mhmorderfinder_bootstrap(): void {
 	\MHM\OrderFinder\Admin\AdminPage::hook();
 }
 add_action( 'plugins_loaded', 'mhmorderfinder_bootstrap' );
-register_deactivation_hook( MHMORDERFINDER_PLUGIN_FILE, array( \MHM\OrderFinder\Search\Backfill::class, 'unschedule' ) );
+register_activation_hook( MHMORDERFINDER_PLUGIN_FILE, array( \MHM\OrderFinder\Search\Backfill::class, 'on_activation' ) );
+register_deactivation_hook( MHMORDERFINDER_PLUGIN_FILE, array( \MHM\OrderFinder\Search\Backfill::class, 'on_deactivation' ) );
 
 /**
  * Render the admin notice shown when WooCommerce is missing.
