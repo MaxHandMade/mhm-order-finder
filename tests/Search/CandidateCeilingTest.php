@@ -17,6 +17,7 @@ use Automattic\WooCommerce\Utilities\OrderUtil;
 use MHMOrderFinder\Search\MatchedOrder;
 use MHMOrderFinder\Search\SearchService;
 use MHMOrderFinder\Search\ShadowIndex;
+use MHMOrderFinder\Security\AccessPolicy;
 use WP_UnitTestCase;
 
 /**
@@ -218,5 +219,87 @@ final class CandidateCeilingTest extends WP_UnitTestCase {
 		);
 
 		fwrite( STDERR, implode( "\n", $report_lines ) . "\n" );
+	}
+
+	/**
+	 * Worst case of the object-level check: a role that may search but may read
+	 * none of the matches, so the service walks the whole candidate list before
+	 * it can say "nothing". Cold object cache, a full ceiling of candidates.
+	 *
+	 * Budget from the Phase 2 plan (G3): 5 seconds.
+	 */
+	public function test_measure_a_role_that_may_see_none_of_the_candidates(): void {
+		global $wpdb;
+
+		$this->seed_orders_for_active_storage();
+
+		$hpos = OrderUtil::custom_orders_table_usage_is_enabled();
+
+		if ( $hpos ) {
+			// WooCommerce keeps a placeholder post for every HPOS order; the
+			// capability check reads it.
+			$wpdb->query(
+				"INSERT INTO {$wpdb->posts} (ID, post_author, post_status, post_type, post_date, post_date_gmt, post_modified, post_modified_gmt, post_content, post_title, post_excerpt, to_ping, pinged, post_content_filtered)
+				SELECT id, 1, 'draft', 'shop_order_placehold', date_created_gmt, date_created_gmt, date_created_gmt, date_created_gmt, '', '', '', '', '', '' FROM {$wpdb->prefix}wc_orders WHERE id >= 50000"
+			);
+		}
+
+		add_role( 'mhmtest_none', 'Searches, reads nothing', array( 'read' => true, 'edit_shop_orders' => true ) );
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'mhmtest_none' ) ) );
+
+		$policy  = new AccessPolicy();
+		$service = new SearchService();
+		$checked = 0;
+		$times   = array();
+		$queries = 0;
+		$memory  = 0;
+
+		self::assertTrue( $policy->can_search() );
+
+		for ( $run = 0; $run < 3; $run++ ) {
+			wp_cache_flush();
+			wp_get_current_user()->get_role_caps();
+			gc_collect_cycles();
+			memory_reset_peak_usage();
+
+			$checked  = 0;
+			$q_before = $wpdb->num_queries;
+			$m_before = memory_get_usage();
+			$started  = hrtime( true );
+
+			$result = $service->search(
+				self::SHARED_TERM,
+				null,
+				SearchService::PAGE_SIZE,
+				static function ( int $order_id ) use ( $policy, &$checked ): bool {
+					++$checked;
+					return $policy->can_view_order( $order_id );
+				}
+			);
+
+			$times[] = ( hrtime( true ) - $started ) / 1_000_000.0;
+			$queries = $wpdb->num_queries - $q_before;
+			$memory  = max( $memory, memory_get_peak_usage() - $m_before );
+
+			self::assertSame( array(), $result['rows'] );
+			self::assertTrue( $result['ceiling_reached'] );
+		}
+
+		remove_role( 'mhmtest_none' );
+
+		self::assertSame( SearchService::CANDIDATE_CEILING, $checked );
+		self::assertLessThan( 5000.0, max( $times ) );
+
+		fwrite(
+			STDERR,
+			sprintf(
+				"\n[RESTRICTED ROLE] mode=%s checked=%d queries=%d max=%.0fms memory=%.1fMB\n",
+				$hpos ? 'HPOS' : 'legacy',
+				$checked,
+				$queries,
+				max( $times ),
+				$memory / 1048576
+			)
+		);
 	}
 }
