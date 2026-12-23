@@ -1,7 +1,7 @@
 import { createRoot } from '@wordpress/element';
 import { __ } from '@wordpress/i18n';
 import ErrorBoundary from '../vendor/mhm/ui-core/src-react/components/ErrorBoundary';
-import Notice from '../vendor/mhm/ui-core/src-react/components/Notice';
+import InlineNotice from './InlineNotice';
 import OrderFinderApp from './OrderFinderApp';
 
 const mountNode = document.getElementById( 'mhmorderfinder-app' );
@@ -16,12 +16,12 @@ if ( mountNode ) {
 	root.render(
 		<ErrorBoundary
 			fallback={
-				<Notice tone="error">
+				<InlineNotice tone="error">
 					{ __(
 						'Order Finder encountered an unexpected display error. Reload the page to try again.',
 						'mhm-order-finder'
 					) }
-				</Notice>
+				</InlineNotice>
 			}
 		>
 			<OrderFinderApp config={ config } />

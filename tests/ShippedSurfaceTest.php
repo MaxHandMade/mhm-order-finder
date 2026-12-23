@@ -417,9 +417,13 @@ final class ShippedSurfaceTest extends WP_UnitTestCase {
 		 * 71 -> 72 on 2026-12-19: the Phase 1B audit added
 		 * src/Search/PhoneCountry.php (decision K-001: phone numbers take the
 		 * order's or the store's country calling code).
+		 *
+		 * 72 -> 73 on 2026-12-23: the Phase 1D audit added
+		 * src/Presentation/OrderAmount.php (order totals in the store's price
+		 * format on both surfaces).
 		 */
 		self::assertCount(
-			72,
+			73,
 			self::$entries,
 			"The shipped surface changed. Run: php bin/build-release.php --list-shipped\n"
 			. "Decide whether each new entry belongs in a release before updating this count."

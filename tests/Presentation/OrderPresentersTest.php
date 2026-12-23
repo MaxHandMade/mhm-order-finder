@@ -102,6 +102,38 @@ final class OrderPresentersTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * Both surfaces show the store's day, not the UTC day, and the store's
+	 * price format.
+	 *
+	 * Turns red if: 01:30 in Istanbul is shown as the previous day.
+	 */
+	public function test_date_and_total_follow_the_store_settings(): void {
+		update_option( 'timezone_string', 'Europe/Istanbul' );
+		update_option( 'date_format', 'Y-m-d' );
+		update_option( 'time_format', 'H:i' );
+		update_option( 'woocommerce_price_thousand_sep', '.' );
+		update_option( 'woocommerce_price_decimal_sep', ',' );
+		update_option( 'woocommerce_currency_pos', 'left' );
+
+		$order = $this->create_rich_order();
+		$order->set_date_created( '2026-12-09T22:30:00+00:00' );
+		$order->set_total( '1234.50' );
+		$order->save();
+
+		$row    = ( new OrderListPresenter() )->present(
+			$order,
+			new MatchedOrder( $order->get_id(), array( 'company' ), false, 1, $order->get_date_created()->getTimestamp() )
+		);
+		$detail = ( new OrderDetailPresenter() )->present( $order );
+
+		self::assertSame( '2026-12-09T22:30:00Z', $row['date_created_gmt'] );
+		self::assertSame( '2026-12-10', $row['date_created_display'] );
+		self::assertSame( '2026-12-10 01:30', $detail['date_created_display'] );
+		self::assertSame( '₺1.234,50', $row['total_display'] );
+		self::assertSame( '₺1.234,50', $detail['total_display'] );
+	}
+
+	/**
 	 * Detail responses return ONLY the explicit UI allowlist and never dump
 	 * raw order metadata or plugin shadow keys.
 	 *

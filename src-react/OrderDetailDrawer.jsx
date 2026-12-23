@@ -1,29 +1,25 @@
-import { useEffect, useRef } from '@wordpress/element';
+import { useEffect, useRef, useState } from '@wordpress/element';
 import { __, sprintf } from '@wordpress/i18n';
-import Notice from '../vendor/mhm/ui-core/src-react/components/Notice';
 import StatusBadge from '../vendor/mhm/ui-core/src-react/components/StatusBadge';
+import InlineNotice from './InlineNotice';
 import { statusToTone } from './statusTone';
 
-/**
- * Copy a full value shown in the authorized detail drawer and announce success
- * WITHOUT repeating the copied sensitive string in the status message (PRD 6.4).
- *
- * @param {string}   value        Full value to copy.
- * @param {string}   announcement Safe screen-reader/visual message without PII.
- * @param {Function} onAnnounce   Callback to push message into aria-live region.
- */
-async function copySafely( value, announcement, onAnnounce ) {
-	try {
-		if ( navigator.clipboard && navigator.clipboard.writeText ) {
-			await navigator.clipboard.writeText( value );
-			onAnnounce( announcement );
-			return;
-		}
-	} catch ( _err ) {
-		// Fall through to failure notice below.
-	}
+const FOCUSABLE = 'a[href], button:not([disabled])';
 
-	onAnnounce( __( 'Clipboard access was denied by the browser.', 'mhm-order-finder' ) );
+/**
+ * Put a full value shown in the drawer on the clipboard.
+ *
+ * @param {string} value Full value to copy.
+ * @return {Promise<boolean>} Whether the browser accepted it.
+ */
+async function writeClipboard( value ) {
+	try {
+		await navigator.clipboard.writeText( value );
+		return true;
+	} catch ( _err ) {
+		// Refused by the user or the browser, or the page is not served over HTTPS.
+		return false;
+	}
 }
 
 /**
@@ -53,44 +49,74 @@ function formatAddress( addr ) {
  * Accessible slide-over order detail drawer.
  *
  * Security & a11y invariants (PRD 6.4, 14; Faz 0A obligation #9):
- *   - Focus moves into the dialog on open; Escape or Close restores focus to
- *     the triggering row button.
+ *   - Focus moves into the dialog on open and Tab keeps it there; Escape or
+ *     Close restores focus to the triggering row button.
  *   - Closing clears all full sensitive order data from parent state
  *     immediately; unmounted drawer leaves zero full PII in the DOM.
- *   - Quick-copy buttons exist ONLY here on displayed, authorized values, and
- *     announcements never repeat the copied value.
+ *   - Quick-copy buttons exist ONLY here on displayed, authorized values. The
+ *     confirmation is visible and never repeats the copied value.
+ *
+ * The parent mounts one drawer per order (`key`), so no state carries over.
  *
  * @param {Object}      props
- * @param {number|null} props.orderId
  * @param {Object|null} props.detail
  * @param {boolean}     props.loading
  * @param {string|null} props.error
  * @param {Function}    props.onClose
- * @param {Function}    props.onAnnounce
  */
 export default function OrderDetailDrawer( {
-	orderId,
 	detail,
 	loading,
 	error,
 	onClose,
-	onAnnounce,
 } ) {
 	const dialogRef = useRef( null );
+	const [ copied, setCopied ] = useState( null );
+
+	const copy = async ( value, confirmation ) => {
+		// Emptied first so that copying the same value again is announced again.
+		setCopied( null );
+		const ok = await writeClipboard( value );
+		setCopied( {
+			ok,
+			message: ok
+				? confirmation
+				: __(
+						'The value could not be copied. Select it and copy it by hand.',
+						'mhm-order-finder'
+				  ),
+		} );
+	};
 
 	useEffect( () => {
-		if ( ! orderId ) {
-			return undefined;
-		}
+		dialogRef.current.focus();
+	}, [] );
 
-		if ( dialogRef.current ) {
-			dialogRef.current.focus();
-		}
-
+	useEffect( () => {
 		const onKeyDown = ( event ) => {
 			if ( 'Escape' === event.key ) {
 				event.preventDefault();
 				onClose();
+				return;
+			}
+
+			if ( 'Tab' !== event.key ) {
+				return;
+			}
+
+			const dialog = dialogRef.current;
+			const stops = dialog.querySelectorAll( FOCUSABLE );
+			const first = stops[ 0 ];
+			const last = stops[ stops.length - 1 ];
+			const current = dialog.ownerDocument.activeElement;
+			const outside = ! dialog.contains( current );
+
+			if ( event.shiftKey && ( outside || current === first || current === dialog ) ) {
+				event.preventDefault();
+				last.focus();
+			} else if ( ! event.shiftKey && ( outside || current === last ) ) {
+				event.preventDefault();
+				first.focus();
 			}
 		};
 
@@ -99,11 +125,7 @@ export default function OrderDetailDrawer( {
 		return () => {
 			document.removeEventListener( 'keydown', onKeyDown );
 		};
-	}, [ orderId, onClose ] );
-
-	if ( ! orderId ) {
-		return null;
-	}
+	}, [ onClose ] );
 
 	const billingLine = formatAddress( detail ? detail.billing_address : null );
 	const shippingLine = formatAddress( detail ? detail.shipping_address : null );
@@ -144,12 +166,19 @@ export default function OrderDetailDrawer( {
 					</button>
 				</header>
 
-				<div className="mhmof-drawer__body">
-					{ loading && (
-						<p>{ __( 'Loading order details…', 'mhm-order-finder' ) }</p>
-					) }
+				<div
+					className={ `mhmof-drawer__status${
+						copied ? ` mhmof-drawer__status--${ copied.ok ? 'ok' : 'failed' }` : ''
+					}` }
+					role="status"
+				>
+					{ loading
+						? __( 'Loading order details…', 'mhm-order-finder' )
+						: copied && copied.message }
+				</div>
 
-					{ error && <Notice tone="error">{ error }</Notice> }
+				<div className="mhmof-drawer__body">
+					{ error && <InlineNotice tone="error">{ error }</InlineNotice> }
 
 					{ ! loading && ! error && detail && (
 						<>
@@ -165,10 +194,12 @@ export default function OrderDetailDrawer( {
 										</dd>
 									</div>
 									<div className="mhmof-dl__row">
+										<dt>{ __( 'Date', 'mhm-order-finder' ) }</dt>
+										<dd>{ detail.date_created_display || '—' }</dd>
+									</div>
+									<div className="mhmof-dl__row">
 										<dt>{ __( 'Total', 'mhm-order-finder' ) }</dt>
-										<dd>
-											{ detail.total } { detail.currency }
-										</dd>
+										<dd>{ detail.total_display }</dd>
 									</div>
 									<div className="mhmof-dl__row">
 										<dt>{ __( 'Items', 'mhm-order-finder' ) }</dt>
@@ -205,13 +236,12 @@ export default function OrderDetailDrawer( {
 													type="button"
 													className="button button-small"
 													onClick={ () =>
-														copySafely(
+														copy(
 															detail.phone,
 															__(
 																'Phone number copied to clipboard.',
 																'mhm-order-finder'
-															),
-															onAnnounce
+															)
 														)
 													}
 												>
@@ -229,13 +259,12 @@ export default function OrderDetailDrawer( {
 													type="button"
 													className="button button-small"
 													onClick={ () =>
-														copySafely(
+														copy(
 															detail.email,
 															__(
 																'Email address copied to clipboard.',
 																'mhm-order-finder'
-															),
-															onAnnounce
+															)
 														)
 													}
 												>
@@ -283,13 +312,12 @@ export default function OrderDetailDrawer( {
 														type="button"
 														className="button button-small"
 														onClick={ () =>
-															copySafely(
+															copy(
 																item.number,
 																__(
 																	'Tracking number copied to clipboard.',
 																	'mhm-order-finder'
-																),
-																onAnnounce
+																)
 															)
 														}
 													>

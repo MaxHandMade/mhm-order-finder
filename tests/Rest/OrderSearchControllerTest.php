@@ -230,6 +230,11 @@ final class OrderSearchControllerTest extends WP_UnitTestCase {
 			self::assertSame( 200, $res->get_status() );
 			self::assertSame( $before, $wpdb->num_queries, "Short term '{$short}' hit the database." );
 			self::assertSame( array(), $res->get_data()['rows'] );
+
+			// Nothing was searched and nothing was counted, and the response says so:
+			// "0 pending" would be a measurement nobody made.
+			self::assertTrue( $res->get_data()['meta']['term_too_short'] );
+			self::assertNull( $res->get_data()['meta']['backfill_pending'] );
 		}
 
 		// Oversized term (>200 chars) returns 400 and NEVER echoes the term.

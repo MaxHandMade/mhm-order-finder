@@ -8,3 +8,7 @@ export function sprintf( format, ...args ) {
 		undefined !== args[ i ] ? String( args[ i++ ] ) : ''
 	);
 }
+
+export function _n( single, plural, number ) {
+	return 1 === number ? single : plural;
+}

@@ -15,7 +15,9 @@ const SAMPLE_LIST_ROW = {
 	status: 'processing',
 	status_label: 'Processing',
 	date_created_gmt: '2026-12-12T10:00:00Z',
+	date_created_display: '2026-12-12',
 	total: '249.90',
+	total_display: '₺249,90',
 	currency: 'TRY',
 	customer_name: 'Ayşe Işık',
 	company: 'MHMTEST-İstanbul Işık Ltd',
@@ -36,8 +38,10 @@ const SAMPLE_DETAIL = {
 	status: 'processing',
 	status_label: 'Processing',
 	date_created_gmt: '2026-12-12T10:00:00Z',
+	date_created_display: '2026-12-12',
 	date_modified_gmt: '2026-12-12T10:05:00Z',
 	total: '249.90',
+	total_display: '₺249,90',
 	currency: 'TRY',
 	payment_method_title: 'Credit Card',
 	customer_name: 'Ayşe Işık',
@@ -161,7 +165,7 @@ describe( 'OrderFinderApp (Faz 0A Obligations #6 & #9 + PRD 6.4, 13, 14)', () =>
 		} );
 		expect( writeText ).toHaveBeenCalledWith( '0532 123 45 67' );
 
-		const liveRegion = container.querySelector( '[aria-live="polite"]' );
+		const liveRegion = screen.getByRole( 'dialog' ).querySelector( '[role="status"]' );
 		expect( liveRegion.textContent ).toContain( 'Phone number copied' );
 		expect( liveRegion.textContent ).not.toContain( '0532 123 45 67' );
 

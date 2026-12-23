@@ -7,7 +7,8 @@ import { fieldLabel, statusToTone } from './statusTone';
  *
  * Security invariant (PRD 6.4, Faz 0A obligation #6):
  *   - Renders ONLY masked sensitive values returned by the list endpoint.
- *   - Never renders hidden inputs, data-* attributes containing PII, or copy
+ *   - Never renders hidden inputs, data-* attributes containing PII (data-label
+ *     repeats the column heading for the narrow card layout), or copy
  *     buttons on list rows (quick-copy exists ONLY in the authorized detail
  *     drawer).
  *   - For `address` matches, displays ONLY the field badge ("Address") with no
@@ -15,11 +16,12 @@ import { fieldLabel, statusToTone } from './statusTone';
  *
  * @param {Object}   props
  * @param {Array}    props.rows
+ * @param {boolean}  props.busy         Another page of the same search is loading.
  * @param {Function} props.onOpenDetail
  */
-export default function OrderResultsTable( { rows, onOpenDetail } ) {
+export default function OrderResultsTable( { rows, busy, onOpenDetail } ) {
 	return (
-		<div className="mhmof-table-wrap">
+		<div className="mhmof-table-wrap" aria-busy={ busy }>
 			<table className="mhmof-table">
 				<thead>
 					<tr>
@@ -35,15 +37,15 @@ export default function OrderResultsTable( { rows, onOpenDetail } ) {
 				<tbody>
 					{ rows.map( ( row ) => (
 						<tr key={ row.id }>
-							<td>
+							<td data-label={ __( 'Order', 'mhm-order-finder' ) }>
 								<strong>#{ row.order_number }</strong>
-								{ row.date_created_gmt && (
+								{ row.date_created_display && (
 									<div>
-										<small>{ row.date_created_gmt.slice( 0, 10 ) }</small>
+										<small>{ row.date_created_display }</small>
 									</div>
 								) }
 							</td>
-							<td>
+							<td data-label={ __( 'Customer & Company', 'mhm-order-finder' ) }>
 								<div>{ row.customer_name || '—' }</div>
 								{ row.company && (
 									<div>
@@ -51,7 +53,7 @@ export default function OrderResultsTable( { rows, onOpenDetail } ) {
 									</div>
 								) }
 							</td>
-							<td>
+							<td data-label={ __( 'Masked Contact', 'mhm-order-finder' ) }>
 								{ row.masked_phone && <div>{ row.masked_phone }</div> }
 								{ row.masked_email && <div>{ row.masked_email }</div> }
 								{ Array.isArray( row.masked_tracking ) &&
@@ -59,15 +61,15 @@ export default function OrderResultsTable( { rows, onOpenDetail } ) {
 										<div>{ row.masked_tracking.join( ', ' ) }</div>
 									) }
 							</td>
-							<td>
+							<td data-label={ __( 'Status', 'mhm-order-finder' ) }>
 								<StatusBadge tone={ statusToTone( row.status ) }>
 									{ row.status_label || row.status }
 								</StatusBadge>
 							</td>
-							<td>
-								{ row.total } { row.currency }
+							<td data-label={ __( 'Total', 'mhm-order-finder' ) }>
+								{ row.total_display }
 							</td>
-							<td>
+							<td data-label={ __( 'Matched By', 'mhm-order-finder' ) }>
 								<ul className="mhmof-matches">
 									{ ( row.match_summary || [] ).map( ( item ) => (
 										<li
@@ -78,9 +80,12 @@ export default function OrderResultsTable( { rows, onOpenDetail } ) {
 													: 'mhmof-match-chip'
 											}
 										>
-											<span>{ fieldLabel( item.field ) }</span>
-											{ item.display && (
-												<span>: { item.display }</span>
+											<span>
+												{ fieldLabel( item.field ) }
+												{ item.display && `: ${ item.display }` }
+											</span>
+											{ item.exact && (
+												<span>· { __( 'exact', 'mhm-order-finder' ) }</span>
 											) }
 										</li>
 									) ) }

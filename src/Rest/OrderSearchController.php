@@ -265,7 +265,8 @@ final class OrderSearchController {
 					'ceiling_reached' => false,
 					'meta'            => array(
 						'limit'            => $limit,
-						'backfill_pending' => 0,
+						'backfill_pending' => null,
+						'term_too_short'   => true,
 					),
 				),
 				200
@@ -300,6 +301,7 @@ final class OrderSearchController {
 				'meta'            => array(
 					'limit'            => $limit,
 					'backfill_pending' => Backfill::pending_count(),
+					'term_too_short'   => false,
 				),
 			),
 			200

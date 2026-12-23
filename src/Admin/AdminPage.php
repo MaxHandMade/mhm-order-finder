@@ -31,23 +31,44 @@ final class AdminPage {
 
 	public const STYLE_HANDLE = 'mhmorderfinder-admin';
 
+	/**
+	 * Hook WordPress gave the screen; empty until it is registered.
+	 */
+	private static string $hook_suffix = '';
+
 	public static function hook(): void {
 		add_action( 'admin_menu', array( self::class, 'register_menu' ) );
 		add_action( 'admin_enqueue_scripts', array( self::class, 'enqueue_assets' ) );
 	}
 
 	/**
-	 * Register the Order Finder screen under WooCommerce.
+	 * Register the Order Finder screen under WooCommerce, or as its own entry
+	 * for staff who do not get the WooCommerce menu (WooCommerce does the same
+	 * with its reports, see WC_Admin_Menus::can_view_woocommerce_menu_item()).
 	 */
 	public static function register_menu(): void {
-		add_submenu_page(
-			'woocommerce',
-			__( 'Order Finder', 'mhm-order-finder' ),
-			__( 'Order Finder', 'mhm-order-finder' ),
-			'edit_shop_orders',
-			self::MENU_SLUG,
-			array( self::class, 'render' )
-		);
+		$title  = __( 'Order Finder', 'mhm-order-finder' );
+		$render = array( self::class, 'render' );
+
+		if ( current_user_can( 'edit_others_shop_orders' ) ) {
+			$hook_suffix = add_submenu_page( 'woocommerce', $title, $title, 'edit_shop_orders', self::MENU_SLUG, $render );
+		} else {
+			$hook_suffix = add_menu_page( $title, $title, 'edit_shop_orders', self::MENU_SLUG, $render, 'dashicons-search', '55.7' );
+		}
+
+		// False when the user may not open the screen.
+		self::$hook_suffix = is_string( $hook_suffix ) ? $hook_suffix : '';
+
+		if ( '' !== self::$hook_suffix ) {
+			add_action( 'load-' . self::$hook_suffix, array( self::class, 'silence_indexing_notice' ) );
+		}
+	}
+
+	/**
+	 * This screen reports indexing progress itself and keeps the figure current.
+	 */
+	public static function silence_indexing_notice(): void {
+		remove_action( 'admin_notices', array( Backfill::class, 'render_notice' ) );
 	}
 
 	/**
@@ -55,7 +76,7 @@ final class AdminPage {
 	 * the Order Finder screen.
 	 */
 	public static function enqueue_assets( string $hook_suffix ): void {
-		if ( 'woocommerce_page_' . self::MENU_SLUG !== $hook_suffix ) {
+		if ( '' === self::$hook_suffix || self::$hook_suffix !== $hook_suffix ) {
 			return;
 		}
 
@@ -98,7 +119,6 @@ final class AdminPage {
 				self::SCRIPT_HANDLE,
 				'mhmOrderFinderConfig',
 				array(
-					'restBase'        => '/' . OrderSearchController::REST_NAMESPACE,
 					'pageSize'        => SearchService::PAGE_SIZE,
 					'maxTermLength'   => OrderSearchController::MAX_TERM_LENGTH,
 					'backfillPending' => Backfill::pending_count(),
@@ -108,13 +128,20 @@ final class AdminPage {
 	}
 
 	/**
-	 * Render the empty React mount point (zero PII in server-rendered HTML).
+	 * Render the heading and the empty React mount point (zero PII in
+	 * server-rendered HTML).
+	 *
+	 * Core moves admin notices to the `wp-header-end` marker. Heading and marker
+	 * stay outside the mount point so that notices never land inside React.
 	 */
 	public static function render(): void {
 		if ( ! current_user_can( 'edit_shop_orders' ) ) {
 			return;
 		}
 
-		echo '<div class="wrap mhmof-wrap"><div id="mhmorderfinder-app" class="mhmof-app"></div></div>';
+		printf(
+			'<div class="wrap mhmui-admin mhmof-wrap"><h1>%s</h1><hr class="wp-header-end"><div id="mhmorderfinder-app" class="mhmof-app"></div></div>',
+			esc_html__( 'Order Finder', 'mhm-order-finder' )
+		);
 	}
 }

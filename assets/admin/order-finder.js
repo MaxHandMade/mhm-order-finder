@@ -62,36 +62,37 @@ class ErrorBoundary extends external_wp_element_namespaceObject.Component {
 /* harmony default export */ const components_ErrorBoundary = (ErrorBoundary);
 ;// external "ReactJSXRuntime"
 const external_ReactJSXRuntime_namespaceObject = window["ReactJSXRuntime"];
-;// ./vendor/mhm/ui-core/src-react/components/Notice.jsx
+;// ./src-react/InlineNotice.jsx
 
 /**
- * An inline admin notice in WordPress's own notice shape.
+ * Admin notice that WordPress leaves where React rendered it.
  *
- * @param {Object}   props
- * @param {string}   [props.tone]         success | warning | error | info.
- * @param {*}        props.children       Translated message.
- * @param {Function} [props.onDismiss]    When given, a dismiss button is rendered.
- * @param {string}   [props.dismissLabel] Accessible label for the dismiss button.
+ * wp-admin/js/common.js moves every `div.notice` without the `inline` class
+ * next to the page heading. Moving a node React owns makes the next update
+ * throw NotFoundError and blanks the whole screen (measured 2026-12-23).
+ * ui-core's Notice does not set the class (0.9.0 through 0.29.4) and takes no
+ * className; replace this file with it once it does.
+ *
+ * Errors are announced through role="alert". Other tones are silent here: the
+ * app's live region announces them.
+ *
+ * @param {Object} props
+ * @param {string} [props.tone]   success | warning | error | info.
+ * @param {*}      props.children Translated message.
+ * @param {*}      [props.action] Optional button under the message.
  */
-function Notice({
+function InlineNotice({
   tone = 'info',
   children,
-  onDismiss,
-  dismissLabel
+  action
 }) {
   return /*#__PURE__*/(0,external_ReactJSXRuntime_namespaceObject.jsxs)("div", {
-    className: `notice notice-${tone} mhmui-notice mhmui-notice--${tone}`,
-    role: "status",
+    className: `notice notice-${tone} inline mhmui-notice`,
+    role: 'error' === tone ? 'alert' : undefined,
     children: [/*#__PURE__*/(0,external_ReactJSXRuntime_namespaceObject.jsx)("p", {
       children: children
-    }), onDismiss && /*#__PURE__*/(0,external_ReactJSXRuntime_namespaceObject.jsx)("button", {
-      type: "button",
-      className: "notice-dismiss",
-      onClick: onDismiss,
-      children: /*#__PURE__*/(0,external_ReactJSXRuntime_namespaceObject.jsx)("span", {
-        className: "screen-reader-text",
-        children: dismissLabel ?? ''
-      })
+    }), action && /*#__PURE__*/(0,external_ReactJSXRuntime_namespaceObject.jsx)("p", {
+      children: action
     })]
   });
 }
@@ -273,26 +274,22 @@ function fieldLabel(fieldKey) {
 
 
 
-/**
- * Copy a full value shown in the authorized detail drawer and announce success
- * WITHOUT repeating the copied sensitive string in the status message (PRD 6.4).
- *
- * @param {string}   value        Full value to copy.
- * @param {string}   announcement Safe screen-reader/visual message without PII.
- * @param {Function} onAnnounce   Callback to push message into aria-live region.
- */
+const FOCUSABLE = 'a[href], button:not([disabled])';
 
-async function copySafely(value, announcement, onAnnounce) {
+/**
+ * Put a full value shown in the drawer on the clipboard.
+ *
+ * @param {string} value Full value to copy.
+ * @return {Promise<boolean>} Whether the browser accepted it.
+ */
+async function writeClipboard(value) {
   try {
-    if (navigator.clipboard && navigator.clipboard.writeText) {
-      await navigator.clipboard.writeText(value);
-      onAnnounce(announcement);
-      return;
-    }
+    await navigator.clipboard.writeText(value);
+    return true;
   } catch (_err) {
-    // Fall through to failure notice below.
+    // Refused by the user or the browser, or the page is not served over HTTPS.
+    return false;
   }
-  onAnnounce((0,external_wp_i18n_namespaceObject.__)('Clipboard access was denied by the browser.', 'mhm-order-finder'));
 }
 
 /**
@@ -312,51 +309,70 @@ function formatAddress(addr) {
  * Accessible slide-over order detail drawer.
  *
  * Security & a11y invariants (PRD 6.4, 14; Faz 0A obligation #9):
- *   - Focus moves into the dialog on open; Escape or Close restores focus to
- *     the triggering row button.
+ *   - Focus moves into the dialog on open and Tab keeps it there; Escape or
+ *     Close restores focus to the triggering row button.
  *   - Closing clears all full sensitive order data from parent state
  *     immediately; unmounted drawer leaves zero full PII in the DOM.
- *   - Quick-copy buttons exist ONLY here on displayed, authorized values, and
- *     announcements never repeat the copied value.
+ *   - Quick-copy buttons exist ONLY here on displayed, authorized values. The
+ *     confirmation is visible and never repeats the copied value.
+ *
+ * The parent mounts one drawer per order (`key`), so no state carries over.
  *
  * @param {Object}      props
- * @param {number|null} props.orderId
  * @param {Object|null} props.detail
  * @param {boolean}     props.loading
  * @param {string|null} props.error
  * @param {Function}    props.onClose
- * @param {Function}    props.onAnnounce
  */
 function OrderDetailDrawer({
-  orderId,
   detail,
   loading,
   error,
-  onClose,
-  onAnnounce
+  onClose
 }) {
   const dialogRef = (0,external_wp_element_namespaceObject.useRef)(null);
+  const [copied, setCopied] = (0,external_wp_element_namespaceObject.useState)(null);
+  const copy = async (value, confirmation) => {
+    // Emptied first so that copying the same value again is announced again.
+    setCopied(null);
+    const ok = await writeClipboard(value);
+    setCopied({
+      ok,
+      message: ok ? confirmation : (0,external_wp_i18n_namespaceObject.__)('The value could not be copied. Select it and copy it by hand.', 'mhm-order-finder')
+    });
+  };
   (0,external_wp_element_namespaceObject.useEffect)(() => {
-    if (!orderId) {
-      return undefined;
-    }
-    if (dialogRef.current) {
-      dialogRef.current.focus();
-    }
+    dialogRef.current.focus();
+  }, []);
+  (0,external_wp_element_namespaceObject.useEffect)(() => {
     const onKeyDown = event => {
       if ('Escape' === event.key) {
         event.preventDefault();
         onClose();
+        return;
+      }
+      if ('Tab' !== event.key) {
+        return;
+      }
+      const dialog = dialogRef.current;
+      const stops = dialog.querySelectorAll(FOCUSABLE);
+      const first = stops[0];
+      const last = stops[stops.length - 1];
+      const current = dialog.ownerDocument.activeElement;
+      const outside = !dialog.contains(current);
+      if (event.shiftKey && (outside || current === first || current === dialog)) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && (outside || current === last)) {
+        event.preventDefault();
+        first.focus();
       }
     };
     document.addEventListener('keydown', onKeyDown);
     return () => {
       document.removeEventListener('keydown', onKeyDown);
     };
-  }, [orderId, onClose]);
-  if (!orderId) {
-    return null;
-  }
+  }, [onClose]);
   const billingLine = formatAddress(detail ? detail.billing_address : null);
   const shippingLine = formatAddress(detail ? detail.shipping_address : null);
   return /*#__PURE__*/(0,external_ReactJSXRuntime_namespaceObject.jsx)("div", {
@@ -386,11 +402,13 @@ function OrderDetailDrawer({
           onClick: onClose,
           children: (0,external_wp_i18n_namespaceObject.__)('Close', 'mhm-order-finder')
         })]
+      }), /*#__PURE__*/(0,external_ReactJSXRuntime_namespaceObject.jsx)("div", {
+        className: `mhmof-drawer__status${copied ? ` mhmof-drawer__status--${copied.ok ? 'ok' : 'failed'}` : ''}`,
+        role: "status",
+        children: loading ? (0,external_wp_i18n_namespaceObject.__)('Loading order details…', 'mhm-order-finder') : copied && copied.message
       }), /*#__PURE__*/(0,external_ReactJSXRuntime_namespaceObject.jsxs)("div", {
         className: "mhmof-drawer__body",
-        children: [loading && /*#__PURE__*/(0,external_ReactJSXRuntime_namespaceObject.jsx)("p", {
-          children: (0,external_wp_i18n_namespaceObject.__)('Loading order details…', 'mhm-order-finder')
-        }), error && /*#__PURE__*/(0,external_ReactJSXRuntime_namespaceObject.jsx)(Notice, {
+        children: [error && /*#__PURE__*/(0,external_ReactJSXRuntime_namespaceObject.jsx)(InlineNotice, {
           tone: "error",
           children: error
         }), !loading && !error && detail && /*#__PURE__*/(0,external_ReactJSXRuntime_namespaceObject.jsxs)(external_ReactJSXRuntime_namespaceObject.Fragment, {
@@ -413,9 +431,16 @@ function OrderDetailDrawer({
               }), /*#__PURE__*/(0,external_ReactJSXRuntime_namespaceObject.jsxs)("div", {
                 className: "mhmof-dl__row",
                 children: [/*#__PURE__*/(0,external_ReactJSXRuntime_namespaceObject.jsx)("dt", {
+                  children: (0,external_wp_i18n_namespaceObject.__)('Date', 'mhm-order-finder')
+                }), /*#__PURE__*/(0,external_ReactJSXRuntime_namespaceObject.jsx)("dd", {
+                  children: detail.date_created_display || '—'
+                })]
+              }), /*#__PURE__*/(0,external_ReactJSXRuntime_namespaceObject.jsxs)("div", {
+                className: "mhmof-dl__row",
+                children: [/*#__PURE__*/(0,external_ReactJSXRuntime_namespaceObject.jsx)("dt", {
                   children: (0,external_wp_i18n_namespaceObject.__)('Total', 'mhm-order-finder')
-                }), /*#__PURE__*/(0,external_ReactJSXRuntime_namespaceObject.jsxs)("dd", {
-                  children: [detail.total, " ", detail.currency]
+                }), /*#__PURE__*/(0,external_ReactJSXRuntime_namespaceObject.jsx)("dd", {
+                  children: detail.total_display
                 })]
               }), /*#__PURE__*/(0,external_ReactJSXRuntime_namespaceObject.jsxs)("div", {
                 className: "mhmof-dl__row",
@@ -463,7 +488,7 @@ function OrderDetailDrawer({
                   }), /*#__PURE__*/(0,external_ReactJSXRuntime_namespaceObject.jsx)("button", {
                     type: "button",
                     className: "button button-small",
-                    onClick: () => copySafely(detail.phone, (0,external_wp_i18n_namespaceObject.__)('Phone number copied to clipboard.', 'mhm-order-finder'), onAnnounce),
+                    onClick: () => copy(detail.phone, (0,external_wp_i18n_namespaceObject.__)('Phone number copied to clipboard.', 'mhm-order-finder')),
                     children: (0,external_wp_i18n_namespaceObject.__)('Copy phone', 'mhm-order-finder')
                   })]
                 })]
@@ -477,7 +502,7 @@ function OrderDetailDrawer({
                   }), /*#__PURE__*/(0,external_ReactJSXRuntime_namespaceObject.jsx)("button", {
                     type: "button",
                     className: "button button-small",
-                    onClick: () => copySafely(detail.email, (0,external_wp_i18n_namespaceObject.__)('Email address copied to clipboard.', 'mhm-order-finder'), onAnnounce),
+                    onClick: () => copy(detail.email, (0,external_wp_i18n_namespaceObject.__)('Email address copied to clipboard.', 'mhm-order-finder')),
                     children: (0,external_wp_i18n_namespaceObject.__)('Copy email', 'mhm-order-finder')
                   })]
                 })]
@@ -521,7 +546,7 @@ function OrderDetailDrawer({
                   }), /*#__PURE__*/(0,external_ReactJSXRuntime_namespaceObject.jsx)("button", {
                     type: "button",
                     className: "button button-small",
-                    onClick: () => copySafely(item.number, (0,external_wp_i18n_namespaceObject.__)('Tracking number copied to clipboard.', 'mhm-order-finder'), onAnnounce),
+                    onClick: () => copy(item.number, (0,external_wp_i18n_namespaceObject.__)('Tracking number copied to clipboard.', 'mhm-order-finder')),
                     children: (0,external_wp_i18n_namespaceObject.__)('Copy tracking', 'mhm-order-finder')
                   })]
                 })]
@@ -555,7 +580,8 @@ function OrderDetailDrawer({
  *
  * Security invariant (PRD 6.4, Faz 0A obligation #6):
  *   - Renders ONLY masked sensitive values returned by the list endpoint.
- *   - Never renders hidden inputs, data-* attributes containing PII, or copy
+ *   - Never renders hidden inputs, data-* attributes containing PII (data-label
+ *     repeats the column heading for the narrow card layout), or copy
  *     buttons on list rows (quick-copy exists ONLY in the authorized detail
  *     drawer).
  *   - For `address` matches, displays ONLY the field badge ("Address") with no
@@ -563,15 +589,18 @@ function OrderDetailDrawer({
  *
  * @param {Object}   props
  * @param {Array}    props.rows
+ * @param {boolean}  props.busy         Another page of the same search is loading.
  * @param {Function} props.onOpenDetail
  */
 
 function OrderResultsTable({
   rows,
+  busy,
   onOpenDetail
 }) {
   return /*#__PURE__*/(0,external_ReactJSXRuntime_namespaceObject.jsx)("div", {
     className: "mhmof-table-wrap",
+    "aria-busy": busy,
     children: /*#__PURE__*/(0,external_ReactJSXRuntime_namespaceObject.jsxs)("table", {
       className: "mhmof-table",
       children: [/*#__PURE__*/(0,external_ReactJSXRuntime_namespaceObject.jsx)("thead", {
@@ -602,14 +631,16 @@ function OrderResultsTable({
       }), /*#__PURE__*/(0,external_ReactJSXRuntime_namespaceObject.jsx)("tbody", {
         children: rows.map(row => /*#__PURE__*/(0,external_ReactJSXRuntime_namespaceObject.jsxs)("tr", {
           children: [/*#__PURE__*/(0,external_ReactJSXRuntime_namespaceObject.jsxs)("td", {
+            "data-label": (0,external_wp_i18n_namespaceObject.__)('Order', 'mhm-order-finder'),
             children: [/*#__PURE__*/(0,external_ReactJSXRuntime_namespaceObject.jsxs)("strong", {
               children: ["#", row.order_number]
-            }), row.date_created_gmt && /*#__PURE__*/(0,external_ReactJSXRuntime_namespaceObject.jsx)("div", {
+            }), row.date_created_display && /*#__PURE__*/(0,external_ReactJSXRuntime_namespaceObject.jsx)("div", {
               children: /*#__PURE__*/(0,external_ReactJSXRuntime_namespaceObject.jsx)("small", {
-                children: row.date_created_gmt.slice(0, 10)
+                children: row.date_created_display
               })
             })]
           }), /*#__PURE__*/(0,external_ReactJSXRuntime_namespaceObject.jsxs)("td", {
+            "data-label": (0,external_wp_i18n_namespaceObject.__)('Customer & Company', 'mhm-order-finder'),
             children: [/*#__PURE__*/(0,external_ReactJSXRuntime_namespaceObject.jsx)("div", {
               children: row.customer_name || '—'
             }), row.company && /*#__PURE__*/(0,external_ReactJSXRuntime_namespaceObject.jsx)("div", {
@@ -618,6 +649,7 @@ function OrderResultsTable({
               })
             })]
           }), /*#__PURE__*/(0,external_ReactJSXRuntime_namespaceObject.jsxs)("td", {
+            "data-label": (0,external_wp_i18n_namespaceObject.__)('Masked Contact', 'mhm-order-finder'),
             children: [row.masked_phone && /*#__PURE__*/(0,external_ReactJSXRuntime_namespaceObject.jsx)("div", {
               children: row.masked_phone
             }), row.masked_email && /*#__PURE__*/(0,external_ReactJSXRuntime_namespaceObject.jsx)("div", {
@@ -626,21 +658,24 @@ function OrderResultsTable({
               children: row.masked_tracking.join(', ')
             })]
           }), /*#__PURE__*/(0,external_ReactJSXRuntime_namespaceObject.jsx)("td", {
+            "data-label": (0,external_wp_i18n_namespaceObject.__)('Status', 'mhm-order-finder'),
             children: /*#__PURE__*/(0,external_ReactJSXRuntime_namespaceObject.jsx)(StatusBadge, {
               tone: statusToTone(row.status),
               children: row.status_label || row.status
             })
-          }), /*#__PURE__*/(0,external_ReactJSXRuntime_namespaceObject.jsxs)("td", {
-            children: [row.total, " ", row.currency]
           }), /*#__PURE__*/(0,external_ReactJSXRuntime_namespaceObject.jsx)("td", {
+            "data-label": (0,external_wp_i18n_namespaceObject.__)('Total', 'mhm-order-finder'),
+            children: row.total_display
+          }), /*#__PURE__*/(0,external_ReactJSXRuntime_namespaceObject.jsx)("td", {
+            "data-label": (0,external_wp_i18n_namespaceObject.__)('Matched By', 'mhm-order-finder'),
             children: /*#__PURE__*/(0,external_ReactJSXRuntime_namespaceObject.jsx)("ul", {
               className: "mhmof-matches",
               children: (row.match_summary || []).map(item => /*#__PURE__*/(0,external_ReactJSXRuntime_namespaceObject.jsxs)("li", {
                 className: item.exact ? 'mhmof-match-chip mhmof-match-chip--exact' : 'mhmof-match-chip',
-                children: [/*#__PURE__*/(0,external_ReactJSXRuntime_namespaceObject.jsx)("span", {
-                  children: fieldLabel(item.field)
-                }), item.display && /*#__PURE__*/(0,external_ReactJSXRuntime_namespaceObject.jsxs)("span", {
-                  children: [": ", item.display]
+                children: [/*#__PURE__*/(0,external_ReactJSXRuntime_namespaceObject.jsxs)("span", {
+                  children: [fieldLabel(item.field), item.display && `: ${item.display}`]
+                }), item.exact && /*#__PURE__*/(0,external_ReactJSXRuntime_namespaceObject.jsxs)("span", {
+                  children: ["\xB7 ", (0,external_wp_i18n_namespaceObject.__)('exact', 'mhm-order-finder')]
                 })]
               }, item.field))
             })
@@ -678,13 +713,57 @@ function OrderResultsTable({
 const DEBOUNCE_MS = 300;
 
 /**
+ * Cursor list of a search that starts on its first page. The list holds the
+ * cursor each visited page was requested with; the last entry is the page on
+ * screen, so going back means dropping it and requesting the new last one.
+ */
+const FIRST_PAGE = [null];
+
+/**
+ * Why a result page has no rows. The three cases call for different next steps.
+ *
+ * @param {Object} results
+ * @return {string} Translated sentence.
+ */
+function describeEmptyPage({
+  cursors,
+  nextCursor,
+  tooShort
+}) {
+  if (tooShort) {
+    return (0,external_wp_i18n_namespaceObject.__)('Type at least 3 characters, or an order number.', 'mhm-order-finder');
+  }
+  return cursors.length > 1 || nextCursor ? (0,external_wp_i18n_namespaceObject.__)('No orders you can view on this page.', 'mhm-order-finder') : (0,external_wp_i18n_namespaceObject.__)('No matching orders found.', 'mhm-order-finder');
+}
+
+/**
+ * Screen-reader summary of one result page.
+ *
+ * @param {Object} results
+ * @return {string} Translated sentence without customer data.
+ */
+function describeResults(results) {
+  const {
+    rows,
+    ceilingReached
+  } = results;
+  const count = 0 === rows.length ? describeEmptyPage(results) : (0,external_wp_i18n_namespaceObject.sprintf)(/* translators: %d: number of matching orders shown on this page. */
+  (0,external_wp_i18n_namespaceObject._n)('Showing %d matching order.', 'Showing %d matching orders.', rows.length, 'mhm-order-finder'), rows.length);
+  return ceilingReached ? `${count} ${(0,external_wp_i18n_namespaceObject.__)('Only the most recent matches were scanned.', 'mhm-order-finder')}` : count;
+}
+
+/**
  * Main Order Finder admin React application.
  *
  * Implements:
- *   - Debounced POST search with AbortController stale-response cancellation (PRD 13).
- *   - Keyset cursor pagination stack (previous/next without offset duplicates).
+ *   - Debounced POST search; a newer search cancels the older one (PRD 13).
+ *   - Keyset cursor pagination (previous/next without offset duplicates).
  *   - Accessible aria-live status announcements (PRD 14).
  *   - Strict detail state clearing on drawer close and order switch (Obligation #9).
+ *
+ * Results and errors carry the term they answer and are shown only while that
+ * term is the one in the box. Otherwise the box can name one customer while
+ * the rows, and their Details buttons, belong to another.
  *
  * @param {Object} props
  * @param {Object} [props.config]
@@ -694,15 +773,10 @@ function OrderFinderApp({
 }) {
   const pageSize = Number(config.pageSize) || 25;
   const maxTermLength = Number(config.maxTermLength) || 200;
-  const [term, setTerm] = (0,external_wp_element_namespaceObject.useState)('');
-  const [rows, setRows] = (0,external_wp_element_namespaceObject.useState)([]);
-  const [hasSearched, setHasSearched] = (0,external_wp_element_namespaceObject.useState)(false);
+  const [input, setInput] = (0,external_wp_element_namespaceObject.useState)('');
+  const [results, setResults] = (0,external_wp_element_namespaceObject.useState)(null);
+  const [failure, setFailure] = (0,external_wp_element_namespaceObject.useState)(null);
   const [loading, setLoading] = (0,external_wp_element_namespaceObject.useState)(false);
-  const [error, setError] = (0,external_wp_element_namespaceObject.useState)(null);
-  const [nextCursor, setNextCursor] = (0,external_wp_element_namespaceObject.useState)(null);
-  const [hasMore, setHasMore] = (0,external_wp_element_namespaceObject.useState)(false);
-  const [ceilingReached, setCeilingReached] = (0,external_wp_element_namespaceObject.useState)(false);
-  const [cursorStack, setCursorStack] = (0,external_wp_element_namespaceObject.useState)([]);
   const [backfillPending, setBackfillPending] = (0,external_wp_element_namespaceObject.useState)(Number(config.backfillPending) || 0);
   const [announcement, setAnnouncement] = (0,external_wp_element_namespaceObject.useState)('');
 
@@ -711,103 +785,108 @@ function OrderFinderApp({
   const [activeDetail, setActiveDetail] = (0,external_wp_element_namespaceObject.useState)(null);
   const [detailLoading, setDetailLoading] = (0,external_wp_element_namespaceObject.useState)(false);
   const [detailError, setDetailError] = (0,external_wp_element_namespaceObject.useState)(null);
+  const debounceRef = (0,external_wp_element_namespaceObject.useRef)(null);
   const searchAbortRef = (0,external_wp_element_namespaceObject.useRef)(null);
   const detailAbortRef = (0,external_wp_element_namespaceObject.useRef)(null);
   const triggerButtonRef = (0,external_wp_element_namespaceObject.useRef)(null);
-  const runSearch = (0,external_wp_element_namespaceObject.useCallback)(async (searchTerm, cursor = null, stack = []) => {
+  const inputRef = (0,external_wp_element_namespaceObject.useRef)(null);
+  const term = input.trim();
+  const shown = results && results.term === term ? results : null;
+  const shownFailure = failure && failure.term === term ? failure : null;
+  const waiting = '' !== term && !shown && !shownFailure;
+  const cancelSearch = (0,external_wp_element_namespaceObject.useCallback)(() => {
+    clearTimeout(debounceRef.current);
     if (searchAbortRef.current) {
       searchAbortRef.current.abort();
+      searchAbortRef.current = null;
     }
-    const trimmed = searchTerm.trim();
-    if ('' === trimmed) {
-      setRows([]);
-      setHasSearched(false);
-      setLoading(false);
-      setError(null);
-      setNextCursor(null);
-      setHasMore(false);
-      setCeilingReached(false);
-      setCursorStack([]);
+    setLoading(false);
+  }, []);
+  const runSearch = (0,external_wp_element_namespaceObject.useCallback)(async (searchTerm, cursors) => {
+    cancelSearch();
+    if ('' === searchTerm) {
       return;
     }
     const controller = new AbortController();
     searchAbortRef.current = controller;
     setLoading(true);
-    setError(null);
+    setFailure(null);
     setAnnouncement((0,external_wp_i18n_namespaceObject.__)('Searching orders…', 'mhm-order-finder'));
     try {
-      const result = await searchOrders({
-        term: trimmed,
-        cursor,
+      const response = await searchOrders({
+        term: searchTerm,
+        cursor: cursors[cursors.length - 1],
         limit: pageSize,
         signal: controller.signal
       });
       if (controller.signal.aborted) {
         return;
       }
-      const found = Array.isArray(result.rows) ? result.rows : [];
-      setRows(found);
-      setHasSearched(true);
-      setNextCursor(result.next_cursor || null);
-      setHasMore(Boolean(result.has_more));
-      setCeilingReached(Boolean(result.ceiling_reached));
-      setCursorStack(stack);
-      if (result.meta && 'number' === typeof result.meta.backfill_pending) {
-        setBackfillPending(result.meta.backfill_pending);
+      const meta = response.meta || {};
+      const next = {
+        term: searchTerm,
+        cursors,
+        rows: Array.isArray(response.rows) ? response.rows : [],
+        nextCursor: response.has_more && response.next_cursor || null,
+        ceilingReached: Boolean(response.ceiling_reached),
+        tooShort: Boolean(meta.term_too_short)
+      };
+      setResults(next);
+      setAnnouncement(describeResults(next));
+      if ('number' === typeof meta.backfill_pending) {
+        setBackfillPending(meta.backfill_pending);
       }
-      setAnnouncement(found.length === 0 ? (0,external_wp_i18n_namespaceObject.__)('No matching orders found.', 'mhm-order-finder') : (0,external_wp_i18n_namespaceObject.sprintf)(/* translators: %d: number of matching orders shown on this page. */
-      (0,external_wp_i18n_namespaceObject.__)('Showing %d matching orders.', 'mhm-order-finder'), found.length));
     } catch (err) {
-      if (err && 'AbortError' === err.name) {
+      // Ask the signal, not the error: a request cancelled while its body
+      // was being read is rejected as "invalid_json", not as AbortError.
+      if (controller.signal.aborted) {
         return;
       }
-      const message = err && err.message ? err.message : (0,external_wp_i18n_namespaceObject.__)('Unable to complete the order search.', 'mhm-order-finder');
-      setError(message);
-      setAnnouncement(message);
+      setFailure({
+        term: searchTerm,
+        cursors,
+        message: err && err.message || (0,external_wp_i18n_namespaceObject.__)('Unable to complete the order search.', 'mhm-order-finder')
+      });
+      setAnnouncement('');
     } finally {
       if (searchAbortRef.current === controller) {
         setLoading(false);
       }
     }
-  }, [pageSize]);
+  }, [cancelSearch, pageSize]);
 
-  // Debounced search whenever the user types.
+  // Debounced search whenever the term changes. The request for the previous
+  // term is cancelled at once, not when the pause is over.
   (0,external_wp_element_namespaceObject.useEffect)(() => {
-    const timer = setTimeout(() => {
-      runSearch(term, null, []);
+    cancelSearch();
+    setAnnouncement('');
+    if ('' === term) {
+      setResults(null);
+      setFailure(null);
+      return;
+    }
+    debounceRef.current = setTimeout(() => {
+      runSearch(term, FIRST_PAGE);
     }, DEBOUNCE_MS);
-    return () => clearTimeout(timer);
-  }, [term, runSearch]);
+  }, [term, cancelSearch, runSearch]);
 
-  // Cancel in-flight requests on unmount.
+  // Cancel the pending timer and in-flight requests on unmount.
   (0,external_wp_element_namespaceObject.useEffect)(() => {
     return () => {
-      if (searchAbortRef.current) {
-        searchAbortRef.current.abort();
-      }
+      cancelSearch();
       if (detailAbortRef.current) {
         detailAbortRef.current.abort();
       }
     };
-  }, []);
+  }, [cancelSearch]);
   const handleSubmit = event => {
     event.preventDefault();
-    runSearch(term, null, []);
+    runSearch(term, FIRST_PAGE);
   };
-  const handleNextPage = () => {
-    if (!hasMore || !nextCursor) {
-      return;
-    }
-    const currentCursor = cursorStack.length > 0 ? cursorStack[cursorStack.length - 1] : null;
-    runSearch(term, nextCursor, [...cursorStack, currentCursor]);
-  };
-  const handlePreviousPage = () => {
-    if (cursorStack.length === 0) {
-      return;
-    }
-    const prevCursor = cursorStack[cursorStack.length - 1];
-    const nextStack = cursorStack.slice(0, -1);
-    runSearch(term, prevCursor, nextStack);
+  const handleClear = () => {
+    setInput('');
+    // The Clear button is about to disappear; do not leave focus on nothing.
+    inputRef.current.focus();
   };
   const handleOpenDetail = (0,external_wp_element_namespaceObject.useCallback)(async (orderId, triggerEl) => {
     if (detailAbortRef.current) {
@@ -831,10 +910,10 @@ function OrderFinderApp({
       }
       setActiveDetail(data);
     } catch (err) {
-      if (err && 'AbortError' === err.name) {
+      if (controller.signal.aborted) {
         return;
       }
-      setDetailError(err && err.message ? err.message : (0,external_wp_i18n_namespaceObject.__)('Unable to load order details.', 'mhm-order-finder'));
+      setDetailError(err && err.message || (0,external_wp_i18n_namespaceObject.__)('Unable to load order details.', 'mhm-order-finder'));
     } finally {
       if (detailAbortRef.current === controller) {
         setDetailLoading(false);
@@ -851,29 +930,22 @@ function OrderFinderApp({
     setActiveDetail(null);
     setDetailError(null);
     setDetailLoading(false);
-    if (triggerButtonRef.current && triggerButtonRef.current.focus) {
-      triggerButtonRef.current.focus();
-    }
+    const trigger = triggerButtonRef.current;
+    (trigger && trigger.isConnected ? trigger : inputRef.current).focus();
   }, []);
+  const cursors = shown ? shown.cursors : FIRST_PAGE;
+  const hasPages = Boolean(shown && (cursors.length > 1 || shown.nextCursor));
   return /*#__PURE__*/(0,external_ReactJSXRuntime_namespaceObject.jsxs)("div", {
     className: "mhmof-root",
-    children: [/*#__PURE__*/(0,external_ReactJSXRuntime_namespaceObject.jsxs)("header", {
-      className: "mhmof-header",
-      children: [/*#__PURE__*/(0,external_ReactJSXRuntime_namespaceObject.jsx)("h1", {
-        children: (0,external_wp_i18n_namespaceObject.__)('Order Finder', 'mhm-order-finder')
-      }), /*#__PURE__*/(0,external_ReactJSXRuntime_namespaceObject.jsx)("p", {
-        className: "mhmof-header__desc",
-        children: (0,external_wp_i18n_namespaceObject.__)('Find WooCommerce orders by order number, AST tracking code, phone, email, customer name, company, or address.', 'mhm-order-finder')
-      })]
-    }), /*#__PURE__*/(0,external_ReactJSXRuntime_namespaceObject.jsx)("div", {
+    children: [/*#__PURE__*/(0,external_ReactJSXRuntime_namespaceObject.jsx)("div", {
       className: "screen-reader-text",
       "aria-live": "polite",
       role: "status",
       children: announcement
-    }), backfillPending > 0 && /*#__PURE__*/(0,external_ReactJSXRuntime_namespaceObject.jsx)(Notice, {
+    }), backfillPending > 0 && /*#__PURE__*/(0,external_ReactJSXRuntime_namespaceObject.jsx)(InlineNotice, {
       tone: "info",
       children: (0,external_wp_i18n_namespaceObject.sprintf)(/* translators: %d: number of historical orders remaining in background backfill. */
-      (0,external_wp_i18n_namespaceObject.__)('Background indexing is still running for %d historical orders. Results may be incomplete until indexing finishes.', 'mhm-order-finder'), backfillPending)
+      (0,external_wp_i18n_namespaceObject._n)('Background indexing is still running for %d historical order. Results may be incomplete until indexing finishes.', 'Background indexing is still running for %d historical orders. Results may be incomplete until indexing finishes.', backfillPending, 'mhm-order-finder'), backfillPending)
     }), /*#__PURE__*/(0,external_ReactJSXRuntime_namespaceObject.jsxs)(Widget, {
       title: (0,external_wp_i18n_namespaceObject.__)('Search Orders', 'mhm-order-finder'),
       icon: "search",
@@ -886,66 +958,78 @@ function OrderFinderApp({
             htmlFor: "mhmof-search-input",
             children: (0,external_wp_i18n_namespaceObject.__)('Search term', 'mhm-order-finder')
           }), /*#__PURE__*/(0,external_ReactJSXRuntime_namespaceObject.jsx)("input", {
+            ref: inputRef,
             id: "mhmof-search-input",
             type: "search",
-            value: term,
+            value: input,
             maxLength: maxTermLength,
+            autoComplete: "off",
+            spellCheck: false,
             placeholder: (0,external_wp_i18n_namespaceObject.__)('Phone, email, tracking #, name, company, address, or order #…', 'mhm-order-finder'),
-            onChange: event => setTerm(event.target.value)
+            onChange: event => setInput(event.target.value)
           })]
         }), /*#__PURE__*/(0,external_ReactJSXRuntime_namespaceObject.jsx)("button", {
           type: "submit",
           className: "button button-primary",
-          disabled: loading,
           children: loading ? (0,external_wp_i18n_namespaceObject.__)('Searching…', 'mhm-order-finder') : (0,external_wp_i18n_namespaceObject.__)('Search', 'mhm-order-finder')
-        }), term && /*#__PURE__*/(0,external_ReactJSXRuntime_namespaceObject.jsx)("button", {
+        }), input && /*#__PURE__*/(0,external_ReactJSXRuntime_namespaceObject.jsx)("button", {
           type: "button",
           className: "button button-secondary",
-          onClick: () => setTerm(''),
+          onClick: handleClear,
           children: (0,external_wp_i18n_namespaceObject.__)('Clear', 'mhm-order-finder')
         })]
       }), /*#__PURE__*/(0,external_ReactJSXRuntime_namespaceObject.jsx)("p", {
         className: "mhmof-search-hint",
         children: (0,external_wp_i18n_namespaceObject.__)('Sensitive contact values are masked in search results. Open Details on an order to view or copy full contact fields.', 'mhm-order-finder')
-      }), error && /*#__PURE__*/(0,external_ReactJSXRuntime_namespaceObject.jsx)(Notice, {
+      }), shownFailure && /*#__PURE__*/(0,external_ReactJSXRuntime_namespaceObject.jsx)(InlineNotice, {
         tone: "error",
-        children: error
-      }), ceilingReached && !hasMore && /*#__PURE__*/(0,external_ReactJSXRuntime_namespaceObject.jsx)(Notice, {
+        action: /*#__PURE__*/(0,external_ReactJSXRuntime_namespaceObject.jsx)("button", {
+          type: "button",
+          className: "button button-secondary",
+          onClick: () => runSearch(shownFailure.term, shownFailure.cursors),
+          children: (0,external_wp_i18n_namespaceObject.__)('Try again', 'mhm-order-finder')
+        }),
+        children: shownFailure.message
+      }), shown && shown.ceilingReached && /*#__PURE__*/(0,external_ReactJSXRuntime_namespaceObject.jsx)(InlineNotice, {
         tone: "warning",
         children: (0,external_wp_i18n_namespaceObject.__)('Scanned the 1,000 most recent matching orders. Narrow your search term to locate older orders.', 'mhm-order-finder')
-      }), !loading && hasSearched && rows.length === 0 && !error && /*#__PURE__*/(0,external_ReactJSXRuntime_namespaceObject.jsx)("p", {
+      }), '' === term && /*#__PURE__*/(0,external_ReactJSXRuntime_namespaceObject.jsx)("p", {
         className: "mhmof-empty",
-        children: (0,external_wp_i18n_namespaceObject.__)('No matching orders found.', 'mhm-order-finder')
-      }), rows.length > 0 && /*#__PURE__*/(0,external_ReactJSXRuntime_namespaceObject.jsxs)(external_ReactJSXRuntime_namespaceObject.Fragment, {
-        children: [/*#__PURE__*/(0,external_ReactJSXRuntime_namespaceObject.jsx)(OrderResultsTable, {
-          rows: rows,
-          onOpenDetail: handleOpenDetail
-        }), (cursorStack.length > 0 || hasMore) && /*#__PURE__*/(0,external_ReactJSXRuntime_namespaceObject.jsxs)("nav", {
-          className: "mhmof-pagination",
-          "aria-label": (0,external_wp_i18n_namespaceObject.__)('Search results pagination', 'mhm-order-finder'),
-          children: [/*#__PURE__*/(0,external_ReactJSXRuntime_namespaceObject.jsx)("button", {
-            type: "button",
-            className: "button button-secondary",
-            disabled: loading || cursorStack.length === 0,
-            onClick: handlePreviousPage,
-            children: (0,external_wp_i18n_namespaceObject.__)('Previous page', 'mhm-order-finder')
-          }), /*#__PURE__*/(0,external_ReactJSXRuntime_namespaceObject.jsx)("button", {
-            type: "button",
-            className: "button button-secondary",
-            disabled: loading || !hasMore || !nextCursor,
-            onClick: handleNextPage,
-            children: (0,external_wp_i18n_namespaceObject.__)('Next page', 'mhm-order-finder')
-          })]
+        children: (0,external_wp_i18n_namespaceObject.__)('Search by phone, email, name, company, address, tracking number, or order number.', 'mhm-order-finder')
+      }), waiting && /*#__PURE__*/(0,external_ReactJSXRuntime_namespaceObject.jsxs)("div", {
+        className: "mhmof-skeleton",
+        "aria-hidden": "true",
+        children: [/*#__PURE__*/(0,external_ReactJSXRuntime_namespaceObject.jsx)("span", {}), /*#__PURE__*/(0,external_ReactJSXRuntime_namespaceObject.jsx)("span", {}), /*#__PURE__*/(0,external_ReactJSXRuntime_namespaceObject.jsx)("span", {}), /*#__PURE__*/(0,external_ReactJSXRuntime_namespaceObject.jsx)("span", {})]
+      }), shown && 0 === shown.rows.length && /*#__PURE__*/(0,external_ReactJSXRuntime_namespaceObject.jsx)("p", {
+        className: "mhmof-empty",
+        children: describeEmptyPage(shown)
+      }), shown && shown.rows.length > 0 && /*#__PURE__*/(0,external_ReactJSXRuntime_namespaceObject.jsx)(OrderResultsTable, {
+        rows: shown.rows,
+        busy: loading,
+        onOpenDetail: handleOpenDetail
+      }), hasPages && /*#__PURE__*/(0,external_ReactJSXRuntime_namespaceObject.jsxs)("nav", {
+        className: "mhmof-pagination",
+        "aria-label": (0,external_wp_i18n_namespaceObject.__)('Search results pagination', 'mhm-order-finder'),
+        children: [/*#__PURE__*/(0,external_ReactJSXRuntime_namespaceObject.jsx)("button", {
+          type: "button",
+          className: "button button-secondary",
+          disabled: cursors.length < 2,
+          onClick: () => runSearch(term, cursors.slice(0, -1)),
+          children: (0,external_wp_i18n_namespaceObject.__)('Previous page', 'mhm-order-finder')
+        }), /*#__PURE__*/(0,external_ReactJSXRuntime_namespaceObject.jsx)("button", {
+          type: "button",
+          className: "button button-secondary",
+          disabled: !shown.nextCursor,
+          onClick: () => runSearch(term, [...cursors, shown.nextCursor]),
+          children: (0,external_wp_i18n_namespaceObject.__)('Next page', 'mhm-order-finder')
         })]
       })]
-    }), /*#__PURE__*/(0,external_ReactJSXRuntime_namespaceObject.jsx)(OrderDetailDrawer, {
-      orderId: activeOrderId,
+    }), activeOrderId && /*#__PURE__*/(0,external_ReactJSXRuntime_namespaceObject.jsx)(OrderDetailDrawer, {
       detail: activeDetail,
       loading: detailLoading,
       error: detailError,
-      onClose: handleCloseDetail,
-      onAnnounce: setAnnouncement
-    })]
+      onClose: handleCloseDetail
+    }, activeOrderId)]
   });
 }
 ;// ./src-react/index.js
@@ -960,7 +1044,7 @@ if (mountNode) {
   const config = 'undefined' !== typeof window && window.mhmOrderFinderConfig ? window.mhmOrderFinderConfig : {};
   const root = (0,external_wp_element_namespaceObject.createRoot)(mountNode);
   root.render(/*#__PURE__*/(0,external_ReactJSXRuntime_namespaceObject.jsx)(components_ErrorBoundary, {
-    fallback: /*#__PURE__*/(0,external_ReactJSXRuntime_namespaceObject.jsx)(Notice, {
+    fallback: /*#__PURE__*/(0,external_ReactJSXRuntime_namespaceObject.jsx)(InlineNotice, {
       tone: "error",
       children: (0,external_wp_i18n_namespaceObject.__)('Order Finder encountered an unexpected display error. Reload the page to try again.', 'mhm-order-finder')
     }),
