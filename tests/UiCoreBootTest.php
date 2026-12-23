@@ -26,8 +26,8 @@ use WP_UnitTestCase;
  *     comment claiming the opposite.
  *
  *   - Registering a literal that under-reports our own copy hands the site to an
- *     older sibling's copy. Rentiva and its Pro add-on both register 0.7.0 on
- *     the sites this plugin is expected to share; ours must say what it is.
+ *     older sibling's copy. Rentiva and its Pro add-on register their own copies
+ *     on the sites this plugin is expected to share; ours must say what it is.
  *
  * The second is not something a test can watch happen -- it needs two plugins --
  * so it is pinned where it can be: the literal in the plugin file must equal the

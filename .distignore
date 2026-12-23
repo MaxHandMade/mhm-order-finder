@@ -52,9 +52,9 @@ GEMINI.md
 #
 # 🔴 AND ui-core SHIPS WHOLE. Nothing is pruned from inside it for size. The
 # loader arbitrates versions across every plugin on the site and the highest
-# registered copy serves all of them; this plugin registers 0.9.0 while Rentiva
-# registers 0.7.0, so OUR copy is the one that serves Rentiva too. A class
-# deleted here to save bytes is a fatal error in a sibling plugin.
+# registered copy serves all of them, so whenever ours is the newest it serves
+# the sibling plugins too. A class deleted here to save bytes is a fatal error
+# in a sibling plugin.
 #
 # Only items with NO RUNTIME PATH come out. PurityScanner and ProLock go first
 # among them: both are tooling a free core never calls, and both carry the
@@ -102,10 +102,14 @@ GEMINI.md
 !/vendor/mhm/ui-core/src-react
 !/vendor/mhm/ui-core/assets
 
-# Carved back out of the allowed trees: no runtime path, and the first two
-# carry paid-tier vocabulary a reviewer greps for.
+# Carved back out of the allowed trees: no runtime path. PurityScanner, ProLock
+# and components.json also carry paid-tier vocabulary a reviewer greps for.
+# IconConceptScanner is the engine of a development gate; components.json is
+# read only by ui-core's own build tools and tests (both arrived with 0.29.4).
 /vendor/mhm/ui-core/src/Cli
 /vendor/mhm/ui-core/src/Seam/PurityScanner.php
+/vendor/mhm/ui-core/src/Kit/IconConceptScanner.php
+/vendor/mhm/ui-core/src-react/components.json
 /vendor/mhm/ui-core/src-react/components/ProLock.jsx
 /vendor/mhm/ui-core/assets/react/pro.css
 /vendor/mhm/ui-core/assets/README.md
