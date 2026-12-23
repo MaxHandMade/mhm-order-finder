@@ -606,8 +606,8 @@ const TRACKING_SHOWN = 2;
 
 /**
  * Masked tracking numbers for one row: the first few, then how many are left.
- * A number the search term ends like comes first, so the parcel that was
- * searched for is never among the ones left out.
+ * A number that ends like the search term comes first, so a search by tracking
+ * number shows the ending that was typed.
  *
  * @param {Object}   props
  * @param {string[]} props.numbers Masked numbers, last four characters visible.
@@ -652,6 +652,9 @@ function MaskedTracking({
  * row. Values made of digits and masks are marked `dir="ltr"`, because a
  * right-to-left screen would otherwise print "•••• 4412" as "4412 ••••".
  *
+ * The roles are spelled out because the card layout changes the display of the
+ * table elements, and some browsers then stop exposing them as a table.
+ *
  * @param {Object}   props
  * @param {Array}    props.rows
  * @param {string}   props.term         Search term the rows answer.
@@ -669,34 +672,47 @@ function OrderResultsTable({
     "aria-busy": busy,
     children: /*#__PURE__*/(0,external_ReactJSXRuntime_namespaceObject.jsxs)("table", {
       className: "mhmof-table",
+      role: "table",
       children: [/*#__PURE__*/(0,external_ReactJSXRuntime_namespaceObject.jsx)("thead", {
+        role: "rowgroup",
         children: /*#__PURE__*/(0,external_ReactJSXRuntime_namespaceObject.jsxs)("tr", {
+          role: "row",
           children: [/*#__PURE__*/(0,external_ReactJSXRuntime_namespaceObject.jsx)("th", {
+            role: "columnheader",
             scope: "col",
             children: (0,external_wp_i18n_namespaceObject.__)('Order', 'mhm-order-finder')
           }), /*#__PURE__*/(0,external_ReactJSXRuntime_namespaceObject.jsx)("th", {
+            role: "columnheader",
             scope: "col",
             children: (0,external_wp_i18n_namespaceObject.__)('Customer & Company', 'mhm-order-finder')
           }), /*#__PURE__*/(0,external_ReactJSXRuntime_namespaceObject.jsx)("th", {
+            role: "columnheader",
             scope: "col",
             children: (0,external_wp_i18n_namespaceObject.__)('Masked Contact', 'mhm-order-finder')
           }), /*#__PURE__*/(0,external_ReactJSXRuntime_namespaceObject.jsx)("th", {
+            role: "columnheader",
             scope: "col",
             children: (0,external_wp_i18n_namespaceObject.__)('Status', 'mhm-order-finder')
           }), /*#__PURE__*/(0,external_ReactJSXRuntime_namespaceObject.jsx)("th", {
+            role: "columnheader",
             scope: "col",
             children: (0,external_wp_i18n_namespaceObject.__)('Total', 'mhm-order-finder')
           }), /*#__PURE__*/(0,external_ReactJSXRuntime_namespaceObject.jsx)("th", {
+            role: "columnheader",
             scope: "col",
             children: (0,external_wp_i18n_namespaceObject.__)('Matched By', 'mhm-order-finder')
           }), /*#__PURE__*/(0,external_ReactJSXRuntime_namespaceObject.jsx)("th", {
+            role: "columnheader",
             scope: "col",
             children: (0,external_wp_i18n_namespaceObject.__)('Actions', 'mhm-order-finder')
           })]
         })
       }), /*#__PURE__*/(0,external_ReactJSXRuntime_namespaceObject.jsx)("tbody", {
+        role: "rowgroup",
         children: rows.map(row => /*#__PURE__*/(0,external_ReactJSXRuntime_namespaceObject.jsxs)("tr", {
+          role: "row",
           children: [/*#__PURE__*/(0,external_ReactJSXRuntime_namespaceObject.jsxs)("td", {
+            role: "cell",
             "data-label": (0,external_wp_i18n_namespaceObject.__)('Order', 'mhm-order-finder'),
             children: [/*#__PURE__*/(0,external_ReactJSXRuntime_namespaceObject.jsxs)("strong", {
               dir: "ltr",
@@ -707,6 +723,7 @@ function OrderResultsTable({
               })
             })]
           }), /*#__PURE__*/(0,external_ReactJSXRuntime_namespaceObject.jsxs)("td", {
+            role: "cell",
             "data-label": (0,external_wp_i18n_namespaceObject.__)('Customer & Company', 'mhm-order-finder'),
             children: [/*#__PURE__*/(0,external_ReactJSXRuntime_namespaceObject.jsx)("div", {
               children: row.customer_name || '—'
@@ -716,6 +733,7 @@ function OrderResultsTable({
               })
             })]
           }), /*#__PURE__*/(0,external_ReactJSXRuntime_namespaceObject.jsxs)("td", {
+            role: "cell",
             "data-label": (0,external_wp_i18n_namespaceObject.__)('Masked Contact', 'mhm-order-finder'),
             children: [row.masked_phone && /*#__PURE__*/(0,external_ReactJSXRuntime_namespaceObject.jsx)("div", {
               children: /*#__PURE__*/(0,external_ReactJSXRuntime_namespaceObject.jsx)("span", {
@@ -732,16 +750,19 @@ function OrderResultsTable({
               term: term
             })]
           }), /*#__PURE__*/(0,external_ReactJSXRuntime_namespaceObject.jsx)("td", {
+            role: "cell",
             "data-label": (0,external_wp_i18n_namespaceObject.__)('Status', 'mhm-order-finder'),
             children: /*#__PURE__*/(0,external_ReactJSXRuntime_namespaceObject.jsx)(StatusBadge, {
               tone: statusToTone(row.status),
               children: row.status_label || row.status
             })
           }), /*#__PURE__*/(0,external_ReactJSXRuntime_namespaceObject.jsx)("td", {
+            role: "cell",
             className: "mhmof-table__total",
             "data-label": (0,external_wp_i18n_namespaceObject.__)('Total', 'mhm-order-finder'),
             children: row.total_display
           }), /*#__PURE__*/(0,external_ReactJSXRuntime_namespaceObject.jsx)("td", {
+            role: "cell",
             "data-label": (0,external_wp_i18n_namespaceObject.__)('Matched By', 'mhm-order-finder'),
             children: /*#__PURE__*/(0,external_ReactJSXRuntime_namespaceObject.jsx)("ul", {
               className: "mhmof-matches",
@@ -755,6 +776,7 @@ function OrderResultsTable({
               }, item.field))
             })
           }), /*#__PURE__*/(0,external_ReactJSXRuntime_namespaceObject.jsx)("td", {
+            role: "cell",
             children: /*#__PURE__*/(0,external_ReactJSXRuntime_namespaceObject.jsxs)("div", {
               className: "mhmof-row-actions",
               children: [/*#__PURE__*/(0,external_ReactJSXRuntime_namespaceObject.jsx)("button", {

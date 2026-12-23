@@ -7,8 +7,8 @@ const TRACKING_SHOWN = 2;
 
 /**
  * Masked tracking numbers for one row: the first few, then how many are left.
- * A number the search term ends like comes first, so the parcel that was
- * searched for is never among the ones left out.
+ * A number that ends like the search term comes first, so a search by tracking
+ * number shows the ending that was typed.
  *
  * @param {Object}   props
  * @param {string[]} props.numbers Masked numbers, last four characters visible.
@@ -61,6 +61,9 @@ function MaskedTracking( { numbers, term } ) {
  * row. Values made of digits and masks are marked `dir="ltr"`, because a
  * right-to-left screen would otherwise print "•••• 4412" as "4412 ••••".
  *
+ * The roles are spelled out because the card layout changes the display of the
+ * table elements, and some browsers then stop exposing them as a table.
+ *
  * @param {Object}   props
  * @param {Array}    props.rows
  * @param {string}   props.term         Search term the rows answer.
@@ -70,22 +73,22 @@ function MaskedTracking( { numbers, term } ) {
 export default function OrderResultsTable( { rows, term, busy, onOpenDetail } ) {
 	return (
 		<div className="mhmof-table-wrap" aria-busy={ busy }>
-			<table className="mhmof-table">
-				<thead>
-					<tr>
-						<th scope="col">{ __( 'Order', 'mhm-order-finder' ) }</th>
-						<th scope="col">{ __( 'Customer & Company', 'mhm-order-finder' ) }</th>
-						<th scope="col">{ __( 'Masked Contact', 'mhm-order-finder' ) }</th>
-						<th scope="col">{ __( 'Status', 'mhm-order-finder' ) }</th>
-						<th scope="col">{ __( 'Total', 'mhm-order-finder' ) }</th>
-						<th scope="col">{ __( 'Matched By', 'mhm-order-finder' ) }</th>
-						<th scope="col">{ __( 'Actions', 'mhm-order-finder' ) }</th>
+			<table className="mhmof-table" role="table">
+				<thead role="rowgroup">
+					<tr role="row">
+						<th role="columnheader" scope="col">{ __( 'Order', 'mhm-order-finder' ) }</th>
+						<th role="columnheader" scope="col">{ __( 'Customer & Company', 'mhm-order-finder' ) }</th>
+						<th role="columnheader" scope="col">{ __( 'Masked Contact', 'mhm-order-finder' ) }</th>
+						<th role="columnheader" scope="col">{ __( 'Status', 'mhm-order-finder' ) }</th>
+						<th role="columnheader" scope="col">{ __( 'Total', 'mhm-order-finder' ) }</th>
+						<th role="columnheader" scope="col">{ __( 'Matched By', 'mhm-order-finder' ) }</th>
+						<th role="columnheader" scope="col">{ __( 'Actions', 'mhm-order-finder' ) }</th>
 					</tr>
 				</thead>
-				<tbody>
+				<tbody role="rowgroup">
 					{ rows.map( ( row ) => (
-						<tr key={ row.id }>
-							<td data-label={ __( 'Order', 'mhm-order-finder' ) }>
+						<tr key={ row.id } role="row">
+							<td role="cell" data-label={ __( 'Order', 'mhm-order-finder' ) }>
 								<strong dir="ltr">#{ row.order_number }</strong>
 								{ row.date_created_display && (
 									<div>
@@ -93,7 +96,7 @@ export default function OrderResultsTable( { rows, term, busy, onOpenDetail } ) 
 									</div>
 								) }
 							</td>
-							<td data-label={ __( 'Customer & Company', 'mhm-order-finder' ) }>
+							<td role="cell" data-label={ __( 'Customer & Company', 'mhm-order-finder' ) }>
 								<div>{ row.customer_name || '—' }</div>
 								{ row.company && (
 									<div>
@@ -101,7 +104,7 @@ export default function OrderResultsTable( { rows, term, busy, onOpenDetail } ) 
 									</div>
 								) }
 							</td>
-							<td data-label={ __( 'Masked Contact', 'mhm-order-finder' ) }>
+							<td role="cell" data-label={ __( 'Masked Contact', 'mhm-order-finder' ) }>
 								{ row.masked_phone && (
 									<div>
 										<span dir="ltr">{ row.masked_phone }</span>
@@ -117,18 +120,19 @@ export default function OrderResultsTable( { rows, term, busy, onOpenDetail } ) 
 									term={ term }
 								/>
 							</td>
-							<td data-label={ __( 'Status', 'mhm-order-finder' ) }>
+							<td role="cell" data-label={ __( 'Status', 'mhm-order-finder' ) }>
 								<StatusBadge tone={ statusToTone( row.status ) }>
 									{ row.status_label || row.status }
 								</StatusBadge>
 							</td>
 							<td
+								role="cell"
 								className="mhmof-table__total"
 								data-label={ __( 'Total', 'mhm-order-finder' ) }
 							>
 								{ row.total_display }
 							</td>
-							<td data-label={ __( 'Matched By', 'mhm-order-finder' ) }>
+							<td role="cell" data-label={ __( 'Matched By', 'mhm-order-finder' ) }>
 								<ul className="mhmof-matches">
 									{ ( row.match_summary || [] ).map( ( item ) => (
 										<li
@@ -147,7 +151,7 @@ export default function OrderResultsTable( { rows, term, busy, onOpenDetail } ) 
 									) ) }
 								</ul>
 							</td>
-							<td>
+							<td role="cell">
 								<div className="mhmof-row-actions">
 									<button
 										type="button"

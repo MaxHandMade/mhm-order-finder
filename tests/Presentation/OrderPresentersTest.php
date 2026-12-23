@@ -195,6 +195,22 @@ final class OrderPresentersTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * WooCommerce leaves the store's own country out of an address. An order
+	 * that holds nothing but that default has no address to show.
+	 */
+	public function test_only_the_default_store_country_is_not_an_address(): void {
+		update_option( 'woocommerce_default_country', 'TR:TR34' );
+		$order = new WC_Order();
+		$order->set_billing_country( 'TR' );
+		$order->set_shipping_country( 'DE' );
+
+		$detail = ( new OrderDetailPresenter() )->present( $order );
+
+		self::assertSame( '', $detail['billing_address_display'] );
+		self::assertSame( WC()->countries->get_countries()['DE'], $detail['shipping_address_display'] );
+	}
+
+	/**
 	 * Turns red if: an order without a shipping address gets an empty row.
 	 */
 	public function test_missing_address_is_an_empty_string(): void {

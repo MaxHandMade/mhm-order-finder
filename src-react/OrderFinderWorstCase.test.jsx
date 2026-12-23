@@ -102,6 +102,23 @@ describe( 'list', () => {
 	} );
 } );
 
+describe( 'card layout', () => {
+	// The cards set display: block and grid on table elements, which makes some
+	// browsers drop their built-in roles.
+	test( 'the table keeps its meaning when CSS takes its display away', async () => {
+		await search( 'jane' );
+		const table = screen.getByRole( 'table' );
+
+		const expected = { thead: 'rowgroup', tbody: 'rowgroup', tr: 'row', th: 'columnheader', td: 'cell' };
+		expect( table ).toHaveAttribute( 'role', 'table' );
+		Object.entries( expected ).forEach( ( [ tag, role ] ) => {
+			const nodes = table.querySelectorAll( tag );
+			expect( nodes.length ).toBeGreaterThan( 0 );
+			nodes.forEach( ( node ) => expect( node ).toHaveAttribute( 'role', role ) );
+		} );
+	} );
+} );
+
 describe( 'details', () => {
 	test( 'the address is the one the store formats, not raw codes', async () => {
 		await search( 'jane' );
