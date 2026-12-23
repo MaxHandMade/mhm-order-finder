@@ -11,6 +11,9 @@ namespace MHMOrderFinder\Tests\Search;
 
 use MHMOrderFinder\Search\Backfill;
 use MHMOrderFinder\Search\CompanyFieldNotice;
+use MHMOrderFinder\Search\MatchedOrder;
+use MHMOrderFinder\Search\OrderRepository;
+use MHMOrderFinder\Search\SearchService;
 use MHMOrderFinder\Search\ShadowIndex;
 use WC_Order;
 use WP_UnitTestCase;
@@ -24,8 +27,44 @@ final class BackfillTest extends WP_UnitTestCase {
 
 	public function tear_down(): void {
 		wp_clear_scheduled_hook( Backfill::CRON_HOOK );
+		wp_clear_scheduled_hook( Backfill::CHECK_HOOK );
 		Backfill::reset_progress();
 		parent::tear_down();
+	}
+
+	/**
+	 * Insert orders the way an importer or a database copy does: SQL only, no
+	 * WooCommerce hook, no shadow rows.
+	 */
+	private function insert_orders_by_sql( int $count ): void {
+		global $wpdb;
+
+		$hpos  = ( new OrderRepository() )->uses_hpos();
+		$table = $hpos ? $wpdb->prefix . 'wc_orders' : $wpdb->posts;
+		$first = 1 + max( 70000, (int) $wpdb->get_var( 'SELECT MAX(' . ( $hpos ? 'id' : 'ID' ) . ") FROM {$table}" ) );
+		$rows  = array();
+
+		for ( $id = $first; $id < $first + $count; $id++ ) {
+			$rows[] = $hpos
+				? "({$id}, 'wc-completed', 'TRY', 'shop_order', 0, '2026-01-01 10:00:00', '2026-01-01 10:00:00')"
+				: "({$id}, 'wc-completed', 'shop_order', '2026-01-01 10:00:00', '2026-01-01 10:00:00', '2026-01-01 10:00:00', '2026-01-01 10:00:00', '', '', '', '', '', '')";
+		}
+
+		$columns = $hpos
+			? 'id, status, currency, type, customer_id, date_created_gmt, date_updated_gmt'
+			: 'ID, post_status, post_type, post_date, post_date_gmt, post_modified, post_modified_gmt, post_content, post_title, post_excerpt, to_ping, pinged, post_content_filtered';
+
+		self::assertSame( $count, $wpdb->query( "INSERT INTO {$table} ({$columns}) VALUES " . implode( ',', $rows ) ) );
+	}
+
+	/**
+	 * @return list<int>
+	 */
+	private static function search_ids( string $term ): array {
+		return array_map(
+			static fn( MatchedOrder $row ): int => $row->order_id(),
+			( new SearchService() )->search( $term )['rows']
+		);
 	}
 
 	/**
@@ -264,5 +303,217 @@ final class BackfillTest extends WP_UnitTestCase {
 			wp_next_scheduled( Backfill::CRON_HOOK ),
 			'Deactivating the plugin left the backfill cron event scheduled.'
 		);
+	}
+
+	/**
+	 * Moving a store from legacy to HPOS, the way WooCommerce tells it to:
+	 * compatibility sync on, then the switch.
+	 *
+	 * WooCommerce copies an order to the other table BEFORE this plugin writes
+	 * its shadow, so the copy carries the shadow of the save before - with a
+	 * valid version marker. Measured 2026-12-24: after the switch the old phone
+	 * found the order, the new one did not, and the index said "complete".
+	 *
+	 * Turns red if: a change of the authoritative storage does not reopen the index.
+	 */
+	public function test_a_switch_to_hpos_reindexes_stale_rows(): void {
+		if ( ( new OrderRepository() )->uses_hpos() ) {
+			self::markTestSkipped( 'The switch starts from legacy storage.' );
+		}
+
+		update_option( 'woocommerce_custom_orders_table_data_sync_enabled', 'yes' );
+		Backfill::follow_storage_switch();
+		self::assertSame( 'legacy', get_option( Backfill::OPTION_STORAGE ) );
+
+		$order = new WC_Order();
+		$order->set_billing_phone( '0532 123 45 67' );
+		$order->save();
+		$order->set_billing_phone( '0533 999 88 77' );
+		$order->save();
+		self::assertTrue( Backfill::is_complete() );
+
+		$hpos = static fn(): string => 'yes';
+		add_filter( 'pre_option_woocommerce_custom_orders_table_enabled', $hpos );
+
+		try {
+			wp_cache_flush(); // The switch is a new request.
+			self::assertTrue( ( new OrderRepository() )->uses_hpos() );
+
+			Backfill::follow_storage_switch();
+
+			self::assertSame( 'hpos', get_option( Backfill::OPTION_STORAGE ) );
+			self::assertFalse( Backfill::is_complete(), 'The index still claims to be complete.' );
+			self::assertNotFalse( wp_next_scheduled( Backfill::CRON_HOOK ) );
+
+			Backfill::run_for( 5.0 );
+
+			self::assertTrue( Backfill::is_complete() );
+			self::assertSame( array( $order->get_id() ), self::search_ids( '0533 999 88 77' ) );
+			self::assertSame( array(), self::search_ids( '0532 123 45 67' ), 'The replaced phone still finds the order.' );
+		} finally {
+			remove_filter( 'pre_option_woocommerce_custom_orders_table_enabled', $hpos );
+		}
+	}
+
+	/**
+	 * Turns red if: the storage record is compared wrongly and every admin page
+	 * throws the index away.
+	 */
+	public function test_an_unchanged_storage_mode_keeps_the_index(): void {
+		$order = new WC_Order();
+		$order->set_billing_phone( '0532 123 45 67' );
+		$order->save();
+
+		Backfill::follow_storage_switch();
+		self::assertTrue( Backfill::is_complete() );
+		Backfill::follow_storage_switch();
+
+		wp_cache_flush();
+		self::assertSame( ShadowIndex::INDEX_VERSION, (string) get_option( Backfill::OPTION_DONE ) );
+		self::assertSame( ShadowIndex::INDEX_VERSION, (string) wc_get_order( $order->get_id() )->get_meta( ShadowIndex::META_VERSION ) );
+	}
+
+	/**
+	 * The storage can also change while the plugin is off.
+	 *
+	 * Turns red if: activation only looks at orders edited since deactivation.
+	 */
+	public function test_activation_notices_a_storage_switch(): void {
+		$order = new WC_Order();
+		$order->set_billing_phone( '0532 123 45 67' );
+		$order->save();
+
+		$now = ( new OrderRepository() )->uses_hpos() ? 'hpos' : 'legacy';
+		update_option( Backfill::OPTION_STORAGE, 'hpos' === $now ? 'legacy' : 'hpos' );
+
+		Backfill::on_activation();
+
+		self::assertSame( $now, get_option( Backfill::OPTION_STORAGE ) );
+		self::assertGreaterThan( 0, Backfill::pending_count() );
+	}
+
+	/**
+	 * The markers go out by SQL, but a site with a persistent object cache still
+	 * serves the order WITH its marker. No wp_cache_flush() here, on purpose.
+	 *
+	 * Turns red if: the batch trusts cached order meta - the order then counts
+	 * as done forever while the table says pending, and the index never ends.
+	 */
+	public function test_a_reopened_order_is_indexed_despite_a_warm_object_cache(): void {
+		$order = new WC_Order();
+		$order->set_billing_phone( '0532 123 45 67' );
+		$order->save();
+		wc_get_order( $order->get_id() )->get_meta( ShadowIndex::META_VERSION );
+
+		update_option( Backfill::OPTION_STORAGE, ( new OrderRepository() )->uses_hpos() ? 'legacy' : 'hpos' );
+		Backfill::follow_storage_switch();
+		self::assertSame( 1, Backfill::pending_count() );
+
+		self::assertSame( 1, Backfill::run_batch( 10 ) );
+		self::assertSame( 0, Backfill::pending_count() );
+	}
+
+	/**
+	 * Turns red if: cron goes back to one batch per five minutes - 42 hours for
+	 * 100,000 orders (measured 2026-12-24).
+	 */
+	public function test_one_cron_run_handles_more_than_one_batch(): void {
+		$this->insert_orders_by_sql( 2 * Backfill::DEFAULT_BATCH_SIZE + 50 );
+		self::assertSame( 450, Backfill::pending_count() );
+
+		Backfill::handle_cron();
+
+		self::assertSame( 0, Backfill::pending_count() );
+		self::assertTrue( Backfill::is_complete() );
+	}
+
+	/**
+	 * Turns red if: the time budget is ignored, or an exhausted budget stops the
+	 * index from advancing at all.
+	 */
+	public function test_an_exhausted_budget_still_runs_exactly_one_batch(): void {
+		$this->insert_orders_by_sql( Backfill::DEFAULT_BATCH_SIZE + 50 );
+
+		self::assertSame( Backfill::DEFAULT_BATCH_SIZE, Backfill::run_for( 0.0 ) );
+		self::assertSame( 50, Backfill::pending_count() );
+	}
+
+	/**
+	 * Turns red if: orders that cannot be loaded keep the run spinning until
+	 * the budget is spent.
+	 */
+	public function test_a_batch_that_writes_nothing_ends_the_run(): void {
+		$this->insert_orders_by_sql( 3 );
+
+		$broken = static fn(): string => 'MhmTestNoSuchOrderClass';
+		add_filter( 'woocommerce_order_class', $broken );
+		$started = microtime( true );
+
+		try {
+			self::assertSame( 0, Backfill::run_for( 5.0 ) );
+		} finally {
+			remove_filter( 'woocommerce_order_class', $broken );
+		}
+
+		self::assertLessThan( 4.0, microtime( true ) - $started );
+		self::assertSame( 3, Backfill::pending_count(), 'Unreadable orders must stay visible as pending.' );
+	}
+
+	/**
+	 * "Complete" is a record, and records go stale: an importer or a staging
+	 * copy adds orders without any WooCommerce hook.
+	 *
+	 * Turns red if: nothing ever counts again after the index was completed.
+	 */
+	public function test_the_daily_check_finds_orders_added_outside_crud(): void {
+		self::assertTrue( Backfill::is_complete() );
+		$this->insert_orders_by_sql( 2 );
+		self::assertTrue( Backfill::is_complete(), 'Precondition: the record hides the new orders.' );
+
+		do_action( Backfill::CHECK_HOOK );
+
+		self::assertFalse( Backfill::is_complete() );
+		self::assertNotFalse( wp_next_scheduled( Backfill::CRON_HOOK ) );
+	}
+
+	/**
+	 * Turns red if: the check is only scheduled by activation, which a network
+	 * site or a restored database never runs.
+	 */
+	public function test_an_admin_visit_schedules_the_daily_check(): void {
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
+		self::assertFalse( wp_next_scheduled( Backfill::CHECK_HOOK ) );
+
+		Backfill::maybe_schedule_in_admin();
+
+		self::assertSame( 'daily', wp_get_schedule( Backfill::CHECK_HOOK ) );
+
+		Backfill::on_deactivation();
+		self::assertFalse( wp_next_scheduled( Backfill::CHECK_HOOK ) );
+	}
+
+	/**
+	 * Derived, not listed: a new option or cron hook that uninstall.php does not
+	 * know about fails here.
+	 */
+	public function test_uninstall_removes_every_option_and_cron_hook(): void {
+		global $wpdb;
+
+		foreach ( ( new \ReflectionClass( Backfill::class ) )->getConstants() as $name => $value ) {
+			if ( str_starts_with( $name, 'OPTION_' ) ) {
+				update_option( $value, 'x' );
+			} elseif ( str_ends_with( $name, '_HOOK' ) ) {
+				wp_schedule_event( time() + 60, 'daily', $value );
+			}
+		}
+
+		if ( ! defined( 'WP_UNINSTALL_PLUGIN' ) ) {
+			define( 'WP_UNINSTALL_PLUGIN', 'mhm-order-finder/mhm-order-finder.php' );
+		}
+
+		require dirname( __DIR__, 2 ) . '/uninstall.php';
+
+		self::assertSame( array(), $wpdb->get_col( "SELECT option_name FROM {$wpdb->options} WHERE option_name LIKE 'mhmorderfinder%'" ) );
+		self::assertStringNotContainsString( 'mhmorderfinder', (string) wp_json_encode( _get_cron_array() ) );
 	}
 }
