@@ -297,4 +297,20 @@ final class SearchAuditRegressionTest extends WP_UnitTestCase {
 
 		self::assertSame( $before, $wpdb->num_queries );
 	}
+
+	/**
+	 * Turns red if: a large store reads "128400" instead of "128,400".
+	 */
+	public function test_the_indexing_notice_groups_its_count(): void {
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
+		delete_option( Backfill::OPTION_DONE );
+		( new ReflectionProperty( Backfill::class, 'request_count' ) )->setValue( null, 128400 );
+
+		ob_start();
+		Backfill::render_notice();
+		$notice = (string) ob_get_clean();
+		( new ReflectionProperty( Backfill::class, 'request_count' ) )->setValue( null, null );
+
+		self::assertStringContainsString( ' 128,400 pre-existing orders ', $notice );
+	}
 }

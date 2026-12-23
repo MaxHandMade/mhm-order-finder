@@ -163,6 +163,47 @@ final class OrderPresentersTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * The drawer shows the province and the country by name, laid out the way
+	 * the store prints addresses, as plain text.
+	 *
+	 * Turns red if: staff read "TR34" and "DE" instead of İstanbul and Germany,
+	 * or an apostrophe arrives as an HTML entity.
+	 */
+	public function test_detail_addresses_are_formatted_by_the_store(): void {
+		update_option( 'woocommerce_default_country', 'US:CA' );
+
+		$order = $this->create_rich_order();
+		$order->set_billing_address_1( "O'Brien & Oğlu Apt." );
+		$order->set_billing_state( 'TR34' );
+		$order->set_shipping_address_1( 'Ludwigstraße 1' );
+		$order->set_shipping_city( 'Garmisch-Partenkirchen' );
+		$order->set_shipping_state( 'DE-BY' );
+		$order->set_shipping_postcode( '82467' );
+		$order->set_shipping_country( 'DE' );
+
+		$detail = ( new OrderDetailPresenter() )->present( $order );
+
+		$states    = WC()->countries->get_states( 'TR' );
+		$countries = WC()->countries->get_countries();
+
+		self::assertSame(
+			"O'Brien & Oğlu Apt., 41000 Kocaeli " . html_entity_decode( $states['TR34'], ENT_QUOTES | ENT_HTML5, 'UTF-8' ) . ', ' . $countries['TR'],
+			$detail['billing_address_display']
+		);
+		self::assertSame( 'Ludwigstraße 1, 82467 Garmisch-Partenkirchen, ' . $countries['DE'], $detail['shipping_address_display'] );
+		self::assertSame( 'TR34', $detail['billing_address']['state'], 'The structured allowlist is part of the contract.' );
+	}
+
+	/**
+	 * Turns red if: an order without a shipping address gets an empty row.
+	 */
+	public function test_missing_address_is_an_empty_string(): void {
+		$detail = ( new OrderDetailPresenter() )->present( $this->create_rich_order() );
+
+		self::assertSame( '', $detail['shipping_address_display'] );
+	}
+
+	/**
 	 * Malformed third-party AST metadata must degrade quietly to an empty list.
 	 */
 	public function test_detail_presenter_ignores_malformed_tracking_meta(): void {

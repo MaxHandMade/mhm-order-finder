@@ -64,6 +64,8 @@ const SAMPLE_DETAIL = {
 		postcode: '',
 		country: '',
 	},
+	billing_address_display: 'Gizli Sokak No 42, 41000 Kocaeli',
+	shipping_address_display: '',
 	tracking: [
 		{
 			provider: 'dhl',

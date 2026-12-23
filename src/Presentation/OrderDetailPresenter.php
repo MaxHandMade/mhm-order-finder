@@ -47,6 +47,8 @@ final class OrderDetailPresenter {
 	 *   email: string,
 	 *   billing_address: array{address_1: string, address_2: string, city: string, state: string, postcode: string, country: string},
 	 *   shipping_address: array{address_1: string, address_2: string, city: string, state: string, postcode: string, country: string},
+	 *   billing_address_display: string,
+	 *   shipping_address_display: string,
 	 *   tracking: list<array{provider: string, number: string, date_shipped: string}>,
 	 *   items_count: int,
 	 *   edit_url: string
@@ -56,43 +58,60 @@ final class OrderDetailPresenter {
 		$status        = (string) $order->get_status();
 		$date_created  = $order->get_date_created();
 		$date_modified = $order->get_date_modified();
+		$billing       = array(
+			'address_1' => (string) $order->get_billing_address_1(),
+			'address_2' => (string) $order->get_billing_address_2(),
+			'city'      => (string) $order->get_billing_city(),
+			'state'     => (string) $order->get_billing_state(),
+			'postcode'  => (string) $order->get_billing_postcode(),
+			'country'   => (string) $order->get_billing_country(),
+		);
+		$shipping      = array(
+			'address_1' => (string) $order->get_shipping_address_1(),
+			'address_2' => (string) $order->get_shipping_address_2(),
+			'city'      => (string) $order->get_shipping_city(),
+			'state'     => (string) $order->get_shipping_state(),
+			'postcode'  => (string) $order->get_shipping_postcode(),
+			'country'   => (string) $order->get_shipping_country(),
+		);
 
 		return array(
-			'id'                   => $order->get_id(),
-			'order_number'         => (string) $order->get_order_number(),
-			'status'               => $status,
-			'status_label'         => function_exists( 'wc_get_order_status_name' ) ? (string) wc_get_order_status_name( $status ) : $status,
-			'date_created_gmt'     => null !== $date_created ? gmdate( 'Y-m-d\TH:i:s\Z', $date_created->getTimestamp() ) : '',
-			'date_created_display' => null !== $date_created ? wc_format_datetime( $date_created, wc_date_format() . ' ' . wc_time_format() ) : '',
-			'date_modified_gmt'    => null !== $date_modified ? gmdate( 'Y-m-d\TH:i:s\Z', $date_modified->getTimestamp() ) : '',
-			'total'                => (string) $order->get_total(),
-			'total_display'        => OrderAmount::total( $order ),
-			'currency'             => (string) $order->get_currency(),
-			'payment_method_title' => (string) $order->get_payment_method_title(),
-			'customer_name'        => trim( $order->get_billing_first_name() . ' ' . $order->get_billing_last_name() ),
-			'company'              => trim( (string) $order->get_billing_company() ),
-			'phone'                => trim( (string) $order->get_billing_phone() ),
-			'email'                => trim( (string) $order->get_billing_email() ),
-			'billing_address'      => array(
-				'address_1' => (string) $order->get_billing_address_1(),
-				'address_2' => (string) $order->get_billing_address_2(),
-				'city'      => (string) $order->get_billing_city(),
-				'state'     => (string) $order->get_billing_state(),
-				'postcode'  => (string) $order->get_billing_postcode(),
-				'country'   => (string) $order->get_billing_country(),
-			),
-			'shipping_address'     => array(
-				'address_1' => (string) $order->get_shipping_address_1(),
-				'address_2' => (string) $order->get_shipping_address_2(),
-				'city'      => (string) $order->get_shipping_city(),
-				'state'     => (string) $order->get_shipping_state(),
-				'postcode'  => (string) $order->get_shipping_postcode(),
-				'country'   => (string) $order->get_shipping_country(),
-			),
-			'tracking'             => self::extract_tracking_details( $order ),
-			'items_count'          => (int) $order->get_item_count(),
-			'edit_url'             => esc_url_raw( (string) $order->get_edit_order_url() ),
+			'id'                       => $order->get_id(),
+			'order_number'             => (string) $order->get_order_number(),
+			'status'                   => $status,
+			'status_label'             => function_exists( 'wc_get_order_status_name' ) ? (string) wc_get_order_status_name( $status ) : $status,
+			'date_created_gmt'         => null !== $date_created ? gmdate( 'Y-m-d\TH:i:s\Z', $date_created->getTimestamp() ) : '',
+			'date_created_display'     => null !== $date_created ? wc_format_datetime( $date_created, wc_date_format() . ' ' . wc_time_format() ) : '',
+			'date_modified_gmt'        => null !== $date_modified ? gmdate( 'Y-m-d\TH:i:s\Z', $date_modified->getTimestamp() ) : '',
+			'total'                    => (string) $order->get_total(),
+			'total_display'            => OrderAmount::total( $order ),
+			'currency'                 => (string) $order->get_currency(),
+			'payment_method_title'     => (string) $order->get_payment_method_title(),
+			'customer_name'            => trim( $order->get_billing_first_name() . ' ' . $order->get_billing_last_name() ),
+			'company'                  => trim( (string) $order->get_billing_company() ),
+			'phone'                    => trim( (string) $order->get_billing_phone() ),
+			'email'                    => trim( (string) $order->get_billing_email() ),
+			'billing_address'          => $billing,
+			'shipping_address'         => $shipping,
+			'billing_address_display'  => self::address_line( $billing ),
+			'shipping_address_display' => self::address_line( $shipping ),
+			'tracking'                 => self::extract_tracking_details( $order ),
+			'items_count'              => (int) $order->get_item_count(),
+			'edit_url'                 => esc_url_raw( (string) $order->get_edit_order_url() ),
 		);
+	}
+
+	/**
+	 * Address on one line as the store prints it: province and country by name,
+	 * in the order the destination country uses.
+	 *
+	 * Plain text: WooCommerce escapes the parts for HTML, and React prints
+	 * entities literally.
+	 *
+	 * @param array{address_1: string, address_2: string, city: string, state: string, postcode: string, country: string} $address Allowlisted parts.
+	 */
+	private static function address_line( array $address ): string {
+		return html_entity_decode( (string) WC()->countries->get_formatted_address( $address, ', ' ), ENT_QUOTES | ENT_HTML5, 'UTF-8' );
 	}
 
 	/**

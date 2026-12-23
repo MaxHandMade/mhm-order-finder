@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from '@wordpress/element';
 import { __, _n, sprintf } from '@wordpress/i18n';
 import Widget from '../vendor/mhm/ui-core/src-react/components/Widget';
 import { fetchOrderDetail, searchOrders } from './api';
+import formatCount from './formatCount';
 import InlineNotice from './InlineNotice';
 import OrderDetailDrawer from './OrderDetailDrawer';
 import OrderResultsTable from './OrderResultsTable';
@@ -289,14 +290,14 @@ export default function OrderFinderApp( { config = {} } ) {
 			{ backfillPending > 0 && (
 				<InlineNotice tone="info">
 					{ sprintf(
-						/* translators: %d: number of historical orders remaining in background backfill. */
+						/* translators: %s: number of historical orders remaining in background backfill. */
 						_n(
-							'Background indexing is still running for %d historical order. Results may be incomplete until indexing finishes.',
-							'Background indexing is still running for %d historical orders. Results may be incomplete until indexing finishes.',
+							'Background indexing is still running for %s historical order. Results may be incomplete until indexing finishes.',
+							'Background indexing is still running for %s historical orders. Results may be incomplete until indexing finishes.',
 							backfillPending,
 							'mhm-order-finder'
 						),
-						backfillPending
+						formatCount( backfillPending )
 					) }
 				</InlineNotice>
 			) }
@@ -403,6 +404,7 @@ export default function OrderFinderApp( { config = {} } ) {
 				{ shown && shown.rows.length > 0 && (
 					<OrderResultsTable
 						rows={ shown.rows }
+						term={ shown.term }
 						busy={ loading }
 						onOpenDetail={ handleOpenDetail }
 					/>

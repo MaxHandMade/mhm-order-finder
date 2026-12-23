@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from '@wordpress/element';
 import { __, sprintf } from '@wordpress/i18n';
 import StatusBadge from '../vendor/mhm/ui-core/src-react/components/StatusBadge';
+import formatCount from './formatCount';
 import InlineNotice from './InlineNotice';
 import { statusToTone } from './statusTone';
 
@@ -20,29 +21,6 @@ async function writeClipboard( value ) {
 		// Refused by the user or the browser, or the page is not served over HTTPS.
 		return false;
 	}
-}
-
-/**
- * Format an allowlisted structured address object into a readable line.
- *
- * @param {Object|null} addr
- * @return {string} Formatted address or empty string.
- */
-function formatAddress( addr ) {
-	if ( ! addr ) {
-		return '';
-	}
-
-	return [
-		addr.address_1,
-		addr.address_2,
-		addr.city,
-		addr.state,
-		addr.postcode,
-		addr.country,
-	]
-		.filter( Boolean )
-		.join( ', ' );
 }
 
 /**
@@ -148,8 +126,8 @@ export default function OrderDetailDrawer( {
 		};
 	}, [ onClose ] );
 
-	const billingLine = formatAddress( detail ? detail.billing_address : null );
-	const shippingLine = formatAddress( detail ? detail.shipping_address : null );
+	const billingLine = detail ? detail.billing_address_display : '';
+	const shippingLine = detail ? detail.shipping_address_display : '';
 
 	return (
 		<div
@@ -226,7 +204,7 @@ export default function OrderDetailDrawer( {
 									</div>
 									<div className="mhmof-dl__row">
 										<dt>{ __( 'Items', 'mhm-order-finder' ) }</dt>
-										<dd>{ detail.items_count }</dd>
+										<dd>{ formatCount( detail.items_count ) }</dd>
 									</div>
 									{ detail.payment_method_title && (
 										<div className="mhmof-dl__row">
@@ -251,10 +229,10 @@ export default function OrderDetailDrawer( {
 										</div>
 									) }
 									{ detail.phone && (
-										<div className="mhmof-dl__row">
+										<div className="mhmof-dl__row mhmof-dl__row--copy">
 											<dt>{ __( 'Phone', 'mhm-order-finder' ) }</dt>
 											<dd>
-												<span>{ detail.phone }</span>
+												<span dir="ltr">{ detail.phone }</span>
 												<button
 													type="button"
 													className="button button-small"
@@ -274,10 +252,10 @@ export default function OrderDetailDrawer( {
 										</div>
 									) }
 									{ detail.email && (
-										<div className="mhmof-dl__row">
+										<div className="mhmof-dl__row mhmof-dl__row--copy">
 											<dt>{ __( 'Email', 'mhm-order-finder' ) }</dt>
 											<dd>
-												<span>{ detail.email }</span>
+												<span dir="ltr">{ detail.email }</span>
 												<button
 													type="button"
 													className="button button-small"
@@ -326,11 +304,11 @@ export default function OrderDetailDrawer( {
 										{ detail.tracking.map( ( item, index ) => (
 											<div
 												key={ `${ item.number }-${ index }` }
-												className="mhmof-dl__row"
+												className="mhmof-dl__row mhmof-dl__row--copy"
 											>
 												<dt>{ item.provider || __( 'Carrier', 'mhm-order-finder' ) }</dt>
 												<dd>
-													<span>{ item.number }</span>
+													<span dir="ltr">{ item.number }</span>
 													<button
 														type="button"
 														className="button button-small"

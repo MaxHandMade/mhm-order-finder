@@ -1,6 +1,49 @@
-import { __, sprintf } from '@wordpress/i18n';
+import { __, _n, sprintf } from '@wordpress/i18n';
 import StatusBadge from '../vendor/mhm/ui-core/src-react/components/StatusBadge';
+import formatCount from './formatCount';
 import { fieldLabel, statusToTone } from './statusTone';
+
+const TRACKING_SHOWN = 2;
+
+/**
+ * Masked tracking numbers for one row: the first few, then how many are left.
+ * A number the search term ends like comes first, so the parcel that was
+ * searched for is never among the ones left out.
+ *
+ * @param {Object}   props
+ * @param {string[]} props.numbers Masked numbers, last four characters visible.
+ * @param {string}   props.term    Search term the row answers.
+ */
+function MaskedTracking( { numbers, term } ) {
+	const tail = term.replace( /[^a-z0-9]/gi, '' ).slice( -4 ).toUpperCase();
+	const searched = ( number ) => 4 === tail.length && number.endsWith( tail );
+	const shown = [
+		...numbers.filter( searched ),
+		...numbers.filter( ( number ) => ! searched( number ) ),
+	].slice( 0, TRACKING_SHOWN );
+	const left = numbers.length - shown.length;
+
+	return (
+		<>
+			{ shown.map( ( number, index ) => (
+				<div key={ index }>
+					<span dir="ltr">{ number }</span>
+				</div>
+			) ) }
+			{ left > 0 && (
+				<div>
+					<small>
+						{ sprintf(
+							/* translators: %s: number of further tracking numbers on the order. */
+							_n( '+%s more', '+%s more', left, 'mhm-order-finder' ),
+							formatCount( left )
+						) }
+					</small>
+				</div>
+			) }
+		</>
+	);
+}
 
 /**
  * Masked search-result list table.
@@ -14,12 +57,17 @@ import { fieldLabel, statusToTone } from './statusTone';
  *   - For `address` matches, displays ONLY the field badge ("Address") with no
  *     street or city text.
  *
+ * A match names its field only: the value stands in its own column of the same
+ * row. Values made of digits and masks are marked `dir="ltr"`, because a
+ * right-to-left screen would otherwise print "•••• 4412" as "4412 ••••".
+ *
  * @param {Object}   props
  * @param {Array}    props.rows
+ * @param {string}   props.term         Search term the rows answer.
  * @param {boolean}  props.busy         Another page of the same search is loading.
  * @param {Function} props.onOpenDetail
  */
-export default function OrderResultsTable( { rows, busy, onOpenDetail } ) {
+export default function OrderResultsTable( { rows, term, busy, onOpenDetail } ) {
 	return (
 		<div className="mhmof-table-wrap" aria-busy={ busy }>
 			<table className="mhmof-table">
@@ -38,7 +86,7 @@ export default function OrderResultsTable( { rows, busy, onOpenDetail } ) {
 					{ rows.map( ( row ) => (
 						<tr key={ row.id }>
 							<td data-label={ __( 'Order', 'mhm-order-finder' ) }>
-								<strong>#{ row.order_number }</strong>
+								<strong dir="ltr">#{ row.order_number }</strong>
 								{ row.date_created_display && (
 									<div>
 										<small>{ row.date_created_display }</small>
@@ -54,19 +102,30 @@ export default function OrderResultsTable( { rows, busy, onOpenDetail } ) {
 								) }
 							</td>
 							<td data-label={ __( 'Masked Contact', 'mhm-order-finder' ) }>
-								{ row.masked_phone && <div>{ row.masked_phone }</div> }
-								{ row.masked_email && <div>{ row.masked_email }</div> }
-								{ Array.isArray( row.masked_tracking ) &&
-									row.masked_tracking.length > 0 && (
-										<div>{ row.masked_tracking.join( ', ' ) }</div>
-									) }
+								{ row.masked_phone && (
+									<div>
+										<span dir="ltr">{ row.masked_phone }</span>
+									</div>
+								) }
+								{ row.masked_email && (
+									<div>
+										<span dir="ltr">{ row.masked_email }</span>
+									</div>
+								) }
+								<MaskedTracking
+									numbers={ row.masked_tracking || [] }
+									term={ term }
+								/>
 							</td>
 							<td data-label={ __( 'Status', 'mhm-order-finder' ) }>
 								<StatusBadge tone={ statusToTone( row.status ) }>
 									{ row.status_label || row.status }
 								</StatusBadge>
 							</td>
-							<td data-label={ __( 'Total', 'mhm-order-finder' ) }>
+							<td
+								className="mhmof-table__total"
+								data-label={ __( 'Total', 'mhm-order-finder' ) }
+							>
 								{ row.total_display }
 							</td>
 							<td data-label={ __( 'Matched By', 'mhm-order-finder' ) }>
@@ -80,10 +139,7 @@ export default function OrderResultsTable( { rows, busy, onOpenDetail } ) {
 													: 'mhmof-match-chip'
 											}
 										>
-											<span>
-												{ fieldLabel( item.field ) }
-												{ item.display && `: ${ item.display }` }
-											</span>
+											<span>{ fieldLabel( item.field ) }</span>
 											{ item.exact && (
 												<span>· { __( 'exact', 'mhm-order-finder' ) }</span>
 											) }
