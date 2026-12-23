@@ -22,7 +22,7 @@
  * that reads everything clean, this script plants a known defect on every run
  * and refuses to report coverage unless the gate saw it.
  *
- * @package MHM\OrderFinder
+ * @package MHMOrderFinder
  */
 
 declare(strict_types=1);

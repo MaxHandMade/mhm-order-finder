@@ -2,15 +2,15 @@
 /**
  * Integration tests for the WooCommerce Order Finder admin page shell.
  *
- * @package MHM\OrderFinder
+ * @package MHMOrderFinder
  */
 
 declare(strict_types=1);
 
-namespace MHM\OrderFinder\Tests\Admin;
+namespace MHMOrderFinder\Tests\Admin;
 
-use MHM\OrderFinder\Admin\AdminPage;
-use MHM\OrderFinder\Search\Backfill;
+use MHMOrderFinder\Admin\AdminPage;
+use MHMOrderFinder\Search\Backfill;
 use WP_UnitTestCase;
 
 final class AdminPageTest extends WP_UnitTestCase {

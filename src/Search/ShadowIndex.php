@@ -2,12 +2,12 @@
 /**
  * Normalized shadow copies of the searchable customer fields.
  *
- * @package MHM\OrderFinder
+ * @package MHMOrderFinder
  */
 
 declare(strict_types=1);
 
-namespace MHM\OrderFinder\Search;
+namespace MHMOrderFinder\Search;
 
 use Automattic\WooCommerce\Utilities\OrderUtil;
 use WC_Order;

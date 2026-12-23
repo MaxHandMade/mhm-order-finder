@@ -2,14 +2,14 @@
 /**
  * End-to-end order search orchestrator with keyset pagination.
  *
- * @package MHM\OrderFinder
+ * @package MHMOrderFinder
  */
 
 declare(strict_types=1);
 
-namespace MHM\OrderFinder\Search;
+namespace MHMOrderFinder\Search;
 
-use MHM\OrderFinder\Security\MaskingPolicy;
+use MHMOrderFinder\Security\MaskingPolicy;
 
 /**
  * Coordinates the search pipeline:

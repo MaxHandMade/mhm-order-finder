@@ -2,16 +2,16 @@
 /**
  * Integration tests for OrderListPresenter and OrderDetailPresenter.
  *
- * @package MHM\OrderFinder
+ * @package MHMOrderFinder
  */
 
 declare(strict_types=1);
 
-namespace MHM\OrderFinder\Tests\Presentation;
+namespace MHMOrderFinder\Tests\Presentation;
 
-use MHM\OrderFinder\Presentation\OrderDetailPresenter;
-use MHM\OrderFinder\Presentation\OrderListPresenter;
-use MHM\OrderFinder\Search\MatchedOrder;
+use MHMOrderFinder\Presentation\OrderDetailPresenter;
+use MHMOrderFinder\Presentation\OrderListPresenter;
+use MHMOrderFinder\Search\MatchedOrder;
 use WC_Order;
 use WP_UnitTestCase;
 

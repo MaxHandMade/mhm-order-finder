@@ -2,12 +2,12 @@
 /**
  * Deduplication and canonical contract ordering of per-field candidates.
  *
- * @package MHM\OrderFinder
+ * @package MHMOrderFinder
  */
 
 declare(strict_types=1);
 
-namespace MHM\OrderFinder\Search;
+namespace MHMOrderFinder\Search;
 
 /**
  * Merges per-field candidate lists into unique MatchedOrder rows and sorts

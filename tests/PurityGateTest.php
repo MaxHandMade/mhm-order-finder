@@ -2,12 +2,12 @@
 /**
  * The free core carries no artificial limit, no licence code, no outbound HTTP.
  *
- * @package MHM\OrderFinder
+ * @package MHMOrderFinder
  */
 
 declare(strict_types=1);
 
-namespace MHM\OrderFinder\Tests;
+namespace MHMOrderFinder\Tests;
 
 use MHMUiCore\Seam\PurityScanner;
 use WP_UnitTestCase;

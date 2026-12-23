@@ -11,7 +11,7 @@ declare(strict_types=1);
  * Every assertion below fails if a specific, named contract is broken - each
  * one is annotated with what mutation turns it red.
  *
- * @package MHM\OrderFinder
+ * @package MHMOrderFinder
  */
 class ScaffoldContractTest extends WP_UnitTestCase
 {
@@ -158,6 +158,68 @@ class ScaffoldContractTest extends WP_UnitTestCase
 		$this->assertSame('8.3', $headers['RequiresPHP']);
 		$this->assertSame($headers['RequiresAtLeast'], $readme['RequiresAtLeast']);
 		$this->assertSame($headers['RequiresPHP'], $readme['RequiresPHP']);
+	}
+
+	/**
+	 * The header must describe the product that ships, not the empty scaffold
+	 * the file started as.
+	 *
+	 * Turns red if: the "scaffold only" banner returns, or the description
+	 * drifts from the seven fields Lite 1.0 searches.
+	 */
+	public function test_the_header_describes_the_shipped_product(): void
+	{
+		$header = get_file_data(
+			MHMORDERFINDER_PLUGIN_FILE,
+			array('Description' => 'Description'),
+			'plugin'
+		);
+
+		$this->assertSame(
+			'Find a WooCommerce order without its order number - by phone, email, name, company, address or tracking number.',
+			$header['Description']
+		);
+
+		foreach (array(MHMORDERFINDER_PLUGIN_FILE, dirname(MHMORDERFINDER_PLUGIN_FILE) . '/README.md') as $file) {
+			$this->assertDoesNotMatchRegularExpression(
+				'/scaffold only|status: scaffold|no search functionality/i',
+				(string) file_get_contents($file),
+				basename($file) . ' still describes the empty scaffold.'
+			);
+		}
+	}
+
+	/**
+	 * Every shipped class lives under ONE distinctive root token.
+	 *
+	 * WordPress.org's Plugin Check reads only the first namespace segment as
+	 * the prefix, and a three-letter vendor segment is too short for it: the
+	 * two-segment form raised 23 warnings on 2026-12-24. The root is also the
+	 * name an add-on binds to, so it is fixed before the first release.
+	 *
+	 * Turns red if: a file under src/ declares any other root namespace.
+	 */
+	public function test_every_shipped_class_uses_the_single_token_namespace(): void
+	{
+		$root  = dirname(MHMORDERFINDER_PLUGIN_FILE) . '/src';
+		$files = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($root, FilesystemIterator::SKIP_DOTS));
+		$seen  = 0;
+
+		foreach ($files as $file) {
+			// GateCoverageTest plants and removes its own probe here.
+			if ('php' !== $file->getExtension() || 'zz-gate-probe.php' === $file->getFilename()) {
+				continue;
+			}
+
+			++$seen;
+			$this->assertMatchesRegularExpression(
+				'/^namespace MHMOrderFinder(\\\\[A-Za-z]+)*;$/m',
+				(string) file_get_contents($file->getPathname()),
+				$file->getPathname()
+			);
+		}
+
+		$this->assertGreaterThanOrEqual(20, $seen, 'The scan did not reach the shipped classes.');
 	}
 
 	/**

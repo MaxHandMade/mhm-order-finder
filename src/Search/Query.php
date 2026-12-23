@@ -2,12 +2,12 @@
 /**
  * One user search term, resolved against the field allowlist.
  *
- * @package MHM\OrderFinder
+ * @package MHMOrderFinder
  */
 
 declare(strict_types=1);
 
-namespace MHM\OrderFinder\Search;
+namespace MHMOrderFinder\Search;
 
 /**
  * THE GATE IS HERE, BEFORE ANY DATABASE WORK.

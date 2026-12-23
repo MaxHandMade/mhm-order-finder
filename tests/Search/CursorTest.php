@@ -2,16 +2,16 @@
 /**
  * Property and round-trip tests for keyset Cursor pagination.
  *
- * @package MHM\OrderFinder
+ * @package MHMOrderFinder
  */
 
 declare(strict_types=1);
 
-namespace MHM\OrderFinder\Tests\Search;
+namespace MHMOrderFinder\Tests\Search;
 
-use MHM\OrderFinder\Search\Cursor;
-use MHM\OrderFinder\Search\MatchedOrder;
-use MHM\OrderFinder\Search\SortKey;
+use MHMOrderFinder\Search\Cursor;
+use MHMOrderFinder\Search\MatchedOrder;
+use MHMOrderFinder\Search\SortKey;
 use PHPUnit\Framework\TestCase;
 
 final class CursorTest extends TestCase {

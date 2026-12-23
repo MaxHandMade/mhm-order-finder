@@ -7,7 +7,7 @@
  * normalized shadow meta keys so search comparisons work identically across
  * HPOS and legacy storage. Anything removed here is strictly plugin-owned.
  *
- * @package MHM\OrderFinder
+ * @package MHMOrderFinder
  */
 
 declare(strict_types=1);

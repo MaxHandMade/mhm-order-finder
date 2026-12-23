@@ -1,13 +1,23 @@
 # MHM Order Finder for WooCommerce
 
-Find a WooCommerce order without its order number - by billing phone, e-mail or
-company name.
+Find a WooCommerce order without its order number - by phone, email, name,
+company, address or tracking number.
 
-> **Status: scaffold.** There is no search functionality here yet. This
-> repository currently holds the plugin shell and its quality gates, so that
-> phpcs, PHPStan and PHPUnit run from the first commit rather than being
-> retrofitted. Production coding starts after the Phase 0A exit report is
-> approved.
+The Lite plugin is read-only: it never edits an order, never changes the
+WooCommerce Orders screen and sends nothing to an outside service.
+
+| Searched field | Notes |
+|---|---|
+| Order number | |
+| Billing phone | formatting and country code are normalised |
+| Billing email | |
+| Billing name | partial match |
+| Billing company | partial match |
+| Billing address and city | partial match |
+| Tracking number | Advanced Shipment Tracking 4.0.2 or later |
+
+Requires WordPress 7.0, WooCommerce 11.1 and PHP 8.3. High-Performance Order
+Storage and the legacy order tables behave the same.
 
 ## Repository layout
 

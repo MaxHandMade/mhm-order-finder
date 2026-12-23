@@ -169,7 +169,7 @@
 			<property name="prefixes" type="array">
 				<element value="mhmorderfinder"/>
 				<element value="MHMORDERFINDER"/>
-				<element value="MHM\OrderFinder"/>
+				<element value="MHMOrderFinder"/>
 				<!-- Upstream: mhm/ui-core, shipped inside our archive. -->
 				<element value="mhmuicore"/>
 				<element value="MHMUICORE"/>

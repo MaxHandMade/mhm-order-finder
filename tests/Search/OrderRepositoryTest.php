@@ -2,17 +2,17 @@
 /**
  * Storage-mode-agnostic integration tests for OrderRepository and Candidate.
  *
- * @package MHM\OrderFinder
+ * @package MHMOrderFinder
  */
 
 declare(strict_types=1);
 
-namespace MHM\OrderFinder\Tests\Search;
+namespace MHMOrderFinder\Tests\Search;
 
 use InvalidArgumentException;
-use MHM\OrderFinder\Search\Candidate;
-use MHM\OrderFinder\Search\Normalizer;
-use MHM\OrderFinder\Search\OrderRepository;
+use MHMOrderFinder\Search\Candidate;
+use MHMOrderFinder\Search\Normalizer;
+use MHMOrderFinder\Search\OrderRepository;
 use WC_Order;
 use WP_UnitTestCase;
 

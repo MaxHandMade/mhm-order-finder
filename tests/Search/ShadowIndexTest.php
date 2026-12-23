@@ -2,14 +2,14 @@
 /**
  * Integration tests for the normalized shadow meta index.
  *
- * @package MHM\OrderFinder
+ * @package MHMOrderFinder
  */
 
 declare(strict_types=1);
 
-namespace MHM\OrderFinder\Tests\Search;
+namespace MHMOrderFinder\Tests\Search;
 
-use MHM\OrderFinder\Search\ShadowIndex;
+use MHMOrderFinder\Search\ShadowIndex;
 use WC_Order;
 use WP_UnitTestCase;
 

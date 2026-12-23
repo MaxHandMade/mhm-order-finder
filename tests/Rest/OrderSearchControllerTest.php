@@ -2,14 +2,14 @@
 /**
  * End-to-end REST API integration tests covering Phase 0A visibility obligations.
  *
- * @package MHM\OrderFinder
+ * @package MHMOrderFinder
  */
 
 declare(strict_types=1);
 
-namespace MHM\OrderFinder\Tests\Rest;
+namespace MHMOrderFinder\Tests\Rest;
 
-use MHM\OrderFinder\Rest\OrderSearchController;
+use MHMOrderFinder\Rest\OrderSearchController;
 use WC_Order;
 use WP_REST_Request;
 use WP_REST_Server;

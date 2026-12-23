@@ -2,17 +2,17 @@
 /**
  * Contract tests for SortKey, MatchedOrder, and ResultSorter.
  *
- * @package MHM\OrderFinder
+ * @package MHMOrderFinder
  */
 
 declare(strict_types=1);
 
-namespace MHM\OrderFinder\Tests\Search;
+namespace MHMOrderFinder\Tests\Search;
 
-use MHM\OrderFinder\Search\Candidate;
-use MHM\OrderFinder\Search\FieldRegistry;
-use MHM\OrderFinder\Search\ResultSorter;
-use MHM\OrderFinder\Search\SortKey;
+use MHMOrderFinder\Search\Candidate;
+use MHMOrderFinder\Search\FieldRegistry;
+use MHMOrderFinder\Search\ResultSorter;
+use MHMOrderFinder\Search\SortKey;
 use PHPUnit\Framework\TestCase;
 
 final class SortKeyTest extends TestCase {

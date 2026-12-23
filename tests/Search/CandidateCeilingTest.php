@@ -6,17 +6,17 @@
  * runs stay fast; executed explicitly via:
  *   vendor/bin/phpunit --group ceiling
  *
- * @package MHM\OrderFinder
+ * @package MHMOrderFinder
  */
 
 declare(strict_types=1);
 
-namespace MHM\OrderFinder\Tests\Search;
+namespace MHMOrderFinder\Tests\Search;
 
 use Automattic\WooCommerce\Utilities\OrderUtil;
-use MHM\OrderFinder\Search\MatchedOrder;
-use MHM\OrderFinder\Search\SearchService;
-use MHM\OrderFinder\Search\ShadowIndex;
+use MHMOrderFinder\Search\MatchedOrder;
+use MHMOrderFinder\Search\SearchService;
+use MHMOrderFinder\Search\ShadowIndex;
 use WP_UnitTestCase;
 
 /**

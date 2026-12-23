@@ -2,14 +2,14 @@
 /**
  * Snapshot and non-leakage contract tests for MaskingPolicy.
  *
- * @package MHM\OrderFinder
+ * @package MHMOrderFinder
  */
 
 declare(strict_types=1);
 
-namespace MHM\OrderFinder\Tests\Security;
+namespace MHMOrderFinder\Tests\Security;
 
-use MHM\OrderFinder\Security\MaskingPolicy;
+use MHMOrderFinder\Security\MaskingPolicy;
 use PHPUnit\Framework\TestCase;
 
 final class MaskingPolicyTest extends TestCase {

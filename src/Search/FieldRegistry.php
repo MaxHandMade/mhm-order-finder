@@ -2,16 +2,16 @@
 /**
  * The allowlist of searchable fields, extensible via Seam::SLOT_SEARCH_FIELDS.
  *
- * @package MHM\OrderFinder
+ * @package MHMOrderFinder
  */
 
 declare(strict_types=1);
 
-namespace MHM\OrderFinder\Search;
+namespace MHMOrderFinder\Search;
 
 use InvalidArgumentException;
-use MHM\OrderFinder\Seam;
-use MHM\OrderFinder\Security\MaskingPolicy;
+use MHMOrderFinder\Seam;
+use MHMOrderFinder\Security\MaskingPolicy;
 use MHMUiCore\Seam\SlotRegistry;
 use RuntimeException;
 

@@ -2,12 +2,12 @@
 /**
  * Whether the gates actually read every PHP file that ships.
  *
- * @package MHM\OrderFinder
+ * @package MHMOrderFinder
  */
 
 declare(strict_types=1);
 
-namespace MHM\OrderFinder\Tests;
+namespace MHMOrderFinder\Tests;
 
 use WP_UnitTestCase;
 

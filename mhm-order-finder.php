@@ -2,7 +2,7 @@
 /**
  * Plugin Name:       MHM Order Finder for WooCommerce
  * Plugin URI:        https://github.com/MaxHandMade/mhm-order-finder
- * Description:       Find a WooCommerce order without its order number - by billing phone, e-mail or company name.
+ * Description:       Find a WooCommerce order without its order number - by phone, email, name, company, address or tracking number.
  * Version:           0.0.1
  * Requires at least: 7.0
  * Requires PHP:      8.3
@@ -15,24 +15,12 @@
  * Text Domain:       mhm-order-finder
  * Domain Path:       /languages
  *
- * @package MHM\OrderFinder
+ * @package MHMOrderFinder
  */
 
 declare(strict_types=1);
 
 /*
- * ===========================================================================
- * SCAFFOLD ONLY - NOT PRODUCTION CODE.
- * ===========================================================================
- * This file exists so the quality gates (phpcs, phpstan, phpunit) have
- * something real to run against from day one. Per the house law, test
- * infrastructure is built in the SAME step as the environment, never
- * "when there is time": a gate that arrives after the code arrives late.
- *
- * The PRD forbids locking in production architecture before the Phase 0A
- * exit report is approved, so there are deliberately NO service classes,
- * NO REST routes and NO search logic here yet. Those land in Phase 1.
- *
  * The version bounds above are DECIDED, not provisional - product owner
  * decisions K-004 and K-005 (2026-12-24), which replaced the Phase 0A floor
  * recorded in docs/faz-0a/02-version-matrix.md of the -dev repository.
@@ -44,7 +32,6 @@ declare(strict_types=1);
  *   PHP 8.3  a product decision, not a derivation: WooCommerce and WordPress
  *            both REQUIRE only 7.4, but 8.2 security support ends 2026-12-31,
  *            before Lite 1.0 ships. CI runs 8.3, 8.4 and 8.5.
- * ===========================================================================
  */
 
 if ( ! defined( 'ABSPATH' ) ) {
@@ -98,7 +85,7 @@ if ( file_exists( $mhmorderfinder_ui_core_register ) ) {
  * @return void
  */
 function mhmorderfinder_autoload( string $class_name ): void {
-	$prefix = 'MHM\\OrderFinder\\';
+	$prefix = 'MHMOrderFinder\\';
 
 	if ( 0 !== strpos( $class_name, $prefix ) ) {
 		return;
@@ -109,7 +96,7 @@ function mhmorderfinder_autoload( string $class_name ): void {
 	/*
 	 * A class name reaches an autoloader as whatever string the caller passed:
 	 * class_exists() and `new $name` do not validate it. Without this check,
-	 * "MHM\OrderFinder\..\..\..\wp-config" becomes "../../../wp-config.php" and
+	 * "MHMOrderFinder\..\..\..\wp-config" becomes "../../../wp-config.php" and
 	 * gets required. Exploiting it needs some other code on the site to look up
 	 * an attacker-controlled class name, so it is remote rather than obvious -
 	 * which is exactly the kind of thing to close with one line instead of
@@ -143,7 +130,7 @@ spl_autoload_register( 'mhmorderfinder_autoload' );
  * below says it plainly instead.
  */
 if ( function_exists( 'mhmuicore_register' ) ) {
-	add_action( 'plugins_loaded', array( \MHM\OrderFinder\Seam::class, 'declare_slots' ), 0 );
+	add_action( 'plugins_loaded', array( \MHMOrderFinder\Seam::class, 'declare_slots' ), 0 );
 } else {
 	add_action(
 		'admin_notices',
@@ -201,8 +188,8 @@ function mhmorderfinder_has_woocommerce(): bool {
 function mhmorderfinder_bootstrap(): void {
 	/*
 	 * Without ui-core there is no seam, so there is nothing for a service to
-	 * register into. Returning here rather than further in keeps that true as
-	 * Phase 1 fills this function: a service registered against a missing
+	 * register into. Returning here rather than further in keeps that true for
+	 * every service below: one registered against a missing
 	 * package would not fatal now, it would fatal at the first request that
 	 * touched Seam::registry(). The notice is already wired at the bottom of
 	 * the plugin file.
@@ -217,15 +204,15 @@ function mhmorderfinder_bootstrap(): void {
 		return;
 	}
 
-	\MHM\OrderFinder\Search\ShadowIndex::hook();
-	\MHM\OrderFinder\Search\Backfill::hook();
-	\MHM\OrderFinder\Search\CompanyFieldNotice::hook();
-	\MHM\OrderFinder\Rest\OrderSearchController::hook();
-	\MHM\OrderFinder\Admin\AdminPage::hook();
+	\MHMOrderFinder\Search\ShadowIndex::hook();
+	\MHMOrderFinder\Search\Backfill::hook();
+	\MHMOrderFinder\Search\CompanyFieldNotice::hook();
+	\MHMOrderFinder\Rest\OrderSearchController::hook();
+	\MHMOrderFinder\Admin\AdminPage::hook();
 }
 add_action( 'plugins_loaded', 'mhmorderfinder_bootstrap' );
-register_activation_hook( MHMORDERFINDER_PLUGIN_FILE, array( \MHM\OrderFinder\Search\Backfill::class, 'on_activation' ) );
-register_deactivation_hook( MHMORDERFINDER_PLUGIN_FILE, array( \MHM\OrderFinder\Search\Backfill::class, 'on_deactivation' ) );
+register_activation_hook( MHMORDERFINDER_PLUGIN_FILE, array( \MHMOrderFinder\Search\Backfill::class, 'on_activation' ) );
+register_deactivation_hook( MHMORDERFINDER_PLUGIN_FILE, array( \MHMOrderFinder\Search\Backfill::class, 'on_deactivation' ) );
 
 /**
  * Render the admin notice shown when WooCommerce is missing.

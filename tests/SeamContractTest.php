@@ -2,16 +2,16 @@
 /**
  * The Lite/Pro seam: what the free core declares and a paid add-on fills.
  *
- * @package MHM\OrderFinder
+ * @package MHMOrderFinder
  */
 
 declare(strict_types=1);
 
-namespace MHM\OrderFinder\Tests;
+namespace MHMOrderFinder\Tests;
 
 use ArrayObject;
 use InvalidArgumentException;
-use MHM\OrderFinder\Seam;
+use MHMOrderFinder\Seam;
 use ReflectionClass;
 use WP_UnitTestCase;
 
@@ -324,8 +324,8 @@ mhmuicore_boot();
 // Now the add-on, loaded EARLIER than this plugin, fills at the same priority
 // and therefore runs BEFORE this plugin's own declaration callback.
 try {
-	MHM\OrderFinder\Seam::registry()->fill(
-		MHM\OrderFinder\Seam::SLOT_ORDER_ACTIONS,
+	MHMOrderFinder\Seam::registry()->fill(
+		MHMOrderFinder\Seam::SLOT_ORDER_ACTIONS,
 		static function ( ArrayObject $c ): void { $c->append( 'pro' ); }
 	);
 } catch ( Throwable $e ) {
@@ -334,7 +334,7 @@ try {
 }
 
 $actions = new ArrayObject( array( 'view' ) );
-MHM\OrderFinder\Seam::registry()->run( MHM\OrderFinder\Seam::SLOT_ORDER_ACTIONS, $actions );
+MHMOrderFinder\Seam::registry()->run( MHMOrderFinder\Seam::SLOT_ORDER_ACTIONS, $actions );
 
 echo 'FILLED:' . implode( ',', $actions->getArrayCopy() );
 PHP;

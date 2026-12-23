@@ -5,17 +5,17 @@
  * Each test names the finding it guards. Record:
  * docs/denetim/2026-12-19-faz-1b-arama-motoru.md (dev repository).
  *
- * @package MHM\OrderFinder
+ * @package MHMOrderFinder
  */
 
 declare(strict_types=1);
 
-namespace MHM\OrderFinder\Tests\Search;
+namespace MHMOrderFinder\Tests\Search;
 
-use MHM\OrderFinder\Search\Backfill;
-use MHM\OrderFinder\Search\OrderRepository;
-use MHM\OrderFinder\Search\SearchService;
-use MHM\OrderFinder\Search\ShadowIndex;
+use MHMOrderFinder\Search\Backfill;
+use MHMOrderFinder\Search\OrderRepository;
+use MHMOrderFinder\Search\SearchService;
+use MHMOrderFinder\Search\ShadowIndex;
 use ReflectionProperty;
 use WC_Order;
 use WP_UnitTestCase;
