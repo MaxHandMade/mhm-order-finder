@@ -365,7 +365,7 @@ final class Backfill {
 	 * date, status, parent or excerpt changes (update() in
 	 * abstract-wc-order-data-store-cpt.php); an edit to billing fields alone
 	 * leaves post_modified_gmt where it was (measured 2026-12-19, Fable round of
-	 * the Phase 1B audit). 11.4 records every save, but our minimum is 10.8 and
+	 * the Phase 1B audit). 11.4 records every save, but our minimum is 11.1 and
 	 * an order may have been edited before the shop updated. No timestamp can
 	 * tell, so every shop order is reopened. write() rewrites only rows that
 	 * differ, so the pass mostly reads.
