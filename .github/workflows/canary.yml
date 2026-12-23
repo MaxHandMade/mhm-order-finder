@@ -41,7 +41,7 @@ permissions:
 
 jobs:
   trunk:
-    name: phpunit (PHP 8.4, WP trunk, WC 11.0.1, mariadb:10.11)
+    name: phpunit (PHP 8.4, WP trunk, WC 11.4.1, mariadb:10.11)
     runs-on: ubuntu-latest
     timeout-minutes: 20
 
@@ -85,14 +85,14 @@ jobs:
           test -f /tmp/wordpress-tests-lib/includes/bootstrap.php
           [[ "$v" =~ -(alpha|beta|RC) ]] || { echo "::error::installed core '$v' is not a pre-release build; the canary would test nothing new"; exit 1; }
 
-      - name: Install WooCommerce 11.0.1 next to the plugin
+      - name: Install WooCommerce 11.4.1 next to the plugin
         run: |
           mkdir -p /tmp/wordpress/wp-content/plugins
-          curl -sSL -o /tmp/woocommerce.zip https://downloads.wordpress.org/plugin/woocommerce.11.0.1.zip
+          curl -sSL -o /tmp/woocommerce.zip https://downloads.wordpress.org/plugin/woocommerce.11.4.1.zip
           unzip -q /tmp/woocommerce.zip -d /tmp/wordpress/wp-content/plugins
           got=$(grep -m1 "^ \* Version:" /tmp/wordpress/wp-content/plugins/woocommerce/woocommerce.php | awk '{print $3}')
-          echo "requested=11.0.1 got=$got"
-          test "$got" = "11.0.1"
+          echo "requested=11.4.1 got=$got"
+          test "$got" = "11.4.1"
 
       - name: Place the plugin beside WooCommerce
         run: |

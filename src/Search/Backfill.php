@@ -361,12 +361,14 @@ final class Backfill {
 	 * HPOS: wc_orders.date_updated_gmt moves on every save, so only orders
 	 * written at or after $since are reopened.
 	 *
-	 * Legacy: WooCommerce updates the posts row only when the date, status,
-	 * parent or excerpt changes (abstract-wc-order-data-store-cpt.php update());
-	 * an edit to billing fields alone leaves post_modified_gmt where it was
-	 * (measured 2026-12-19, Fable round of the Phase 1B audit). No timestamp
-	 * can tell, so every shop order is reopened. write() rewrites only rows
-	 * that differ, so the pass mostly reads.
+	 * Legacy: before WooCommerce 11.4 the posts row is updated only when the
+	 * date, status, parent or excerpt changes (update() in
+	 * abstract-wc-order-data-store-cpt.php); an edit to billing fields alone
+	 * leaves post_modified_gmt where it was (measured 2026-12-19, Fable round of
+	 * the Phase 1B audit). 11.4 records every save, but our minimum is 10.8 and
+	 * an order may have been edited before the shop updated. No timestamp can
+	 * tell, so every shop order is reopened. write() rewrites only rows that
+	 * differ, so the pass mostly reads.
 	 */
 	private static function invalidate_modified_since( string $since ): void {
 		global $wpdb;

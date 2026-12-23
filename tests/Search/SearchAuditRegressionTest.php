@@ -165,7 +165,8 @@ final class SearchAuditRegressionTest extends WP_UnitTestCase {
 	/**
 	 * B07: an order edited while the plugin was off is indexed again on
 	 * activation - including a billing-only edit, which in legacy storage
-	 * does not move post_modified_gmt (Fable round, 2026-12-19).
+	 * does not move post_modified_gmt before WooCommerce 11.4 (Fable round,
+	 * 2026-12-19).
 	 */
 	public function test_an_order_edited_while_deactivated_is_reindexed_on_activation(): void {
 		global $wpdb;
