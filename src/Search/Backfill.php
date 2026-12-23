@@ -1,0 +1,400 @@
+<?php
+/**
+ * Batched shadow-index backfill for pre-existing WooCommerce orders.
+ *
+ * @package MHM\OrderFinder
+ */
+
+declare(strict_types=1);
+
+namespace MHM\OrderFinder\Search;
+
+use Automattic\WooCommerce\Utilities\OrderUtil;
+use WC_Order;
+
+/**
+ * Generates shadow meta rows for orders that existed before this plugin was
+ * installed.
+ *
+ * Shadow meta is normally written on order save (ShadowIndex::hook). Without a
+ * backfill pass, every pre-existing order on a store would be invisible to
+ * phone, company, name, address and tracking search until edited.
+ */
+final class Backfill {
+
+	public const CRON_HOOK = 'mhmorderfinder_backfill';
+
+	public const CRON_SCHEDULE = 'mhmorderfinder_every_5_minutes';
+
+	public const DEFAULT_BATCH_SIZE = 200;
+
+	/**
+	 * Holds INDEX_VERSION once every order carries it. Without it every admin
+	 * page counted the whole order table twice, forever (Phase 1B audit, B11).
+	 * Cleared by activation, by a failed shadow write and by reset_progress().
+	 */
+	public const OPTION_DONE = 'mhmorderfinder_backfill_done';
+
+	/**
+	 * Lowest order ID handled in the current pass. Each batch continues BELOW
+	 * it, so an order that cannot be indexed is passed over instead of being
+	 * picked first forever (B09); when nothing is left below, the next pass
+	 * starts again from the top and retries it. Failures stay pending and
+	 * counted - nothing is hidden (Fable round, 2026-12-19).
+	 */
+	public const OPTION_CURSOR = 'mhmorderfinder_backfill_cursor';
+
+	/**
+	 * GMT time of the last deactivation. Orders edited after it carry a stale
+	 * shadow, because nothing listened while the plugin was off (B07).
+	 */
+	public const OPTION_DEACTIVATED_AT = 'mhmorderfinder_deactivated_at';
+
+	/**
+	 * One count per request: admin_init and admin_notices both ask.
+	 */
+	private static ?int $request_count = null;
+
+	public static function hook(): void {
+		// phpcs:ignore WordPress.WP.CronInterval.CronSchedulesInterval -- Temporary 5-minute backfill schedule; self-unschedules once the index is complete.
+		add_filter( 'cron_schedules', array( self::class, 'register_cron_schedule' ) );
+		add_action( self::CRON_HOOK, array( self::class, 'handle_cron' ) );
+		add_action( 'admin_init', array( self::class, 'maybe_schedule_in_admin' ) );
+		add_action( 'admin_notices', array( self::class, 'render_notice' ) );
+	}
+
+	/**
+	 * Register the 5-minute WP-Cron interval used while backfill is pending.
+	 *
+	 * @param array<string, array{interval: int, display: string}> $schedules Existing schedules.
+	 * @return array<string, array{interval: int, display: string}>
+	 */
+	public static function register_cron_schedule( array $schedules ): array {
+		if ( ! isset( $schedules[ self::CRON_SCHEDULE ] ) ) {
+			$schedules[ self::CRON_SCHEDULE ] = array(
+				'interval' => 5 * MINUTE_IN_SECONDS,
+				'display'  => __( 'Every 5 minutes (MHM Order Finder)', 'mhm-order-finder' ),
+			);
+		}
+
+		return $schedules;
+	}
+
+	/**
+	 * Orders still to index, for display. 0 once the index is complete.
+	 */
+	public static function pending_count(): int {
+		if ( self::is_marked_done() ) {
+			return 0;
+		}
+
+		return max( 0, (int) self::count_pending() );
+	}
+
+	/**
+	 * Complete only when a count SUCCEEDED and found nothing. A failed query is
+	 * not "nothing pending" (B10): wpdb returns null on error.
+	 */
+	public static function is_complete(): bool {
+		if ( self::is_marked_done() ) {
+			return true;
+		}
+
+		if ( 0 !== self::count_pending() ) {
+			return false;
+		}
+
+		update_option( self::OPTION_DONE, ShadowIndex::INDEX_VERSION, true );
+
+		return true;
+	}
+
+	/**
+	 * Forget all progress: the next check counts the order table again.
+	 */
+	public static function reset_progress(): void {
+		delete_option( self::OPTION_DONE );
+		delete_option( self::OPTION_CURSOR );
+		self::$request_count = null;
+	}
+
+	/**
+	 * A shadow write that could not be verified reopens the backfill.
+	 */
+	public static function mark_incomplete(): void {
+		delete_option( self::OPTION_DONE );
+		self::$request_count = null;
+	}
+
+	/**
+	 * Shadow-index up to $size pending orders and return how many were written.
+	 */
+	public static function run_batch( int $size = self::DEFAULT_BATCH_SIZE ): int {
+		if ( $size <= 0 ) {
+			return 0;
+		}
+
+		$ids       = self::pending_order_ids( $size );
+		$processed = 0;
+
+		foreach ( $ids as $order_id ) {
+			$order = wc_get_order( $order_id );
+
+			if ( ShadowIndex::is_indexable( $order ) ) {
+				ShadowIndex::write( $order );
+
+				if ( ShadowIndex::INDEX_VERSION === (string) $order->get_meta( ShadowIndex::META_VERSION, true, 'edit' ) ) {
+					++$processed;
+				}
+			}
+		}
+
+		if ( array() !== $ids ) {
+			update_option( self::OPTION_CURSOR, min( $ids ), false );
+		}
+
+		self::$request_count = null;
+
+		return $processed;
+	}
+
+	/**
+	 * Activation: orders edited while the plugin was off are indexed again.
+	 */
+	public static function on_activation(): void {
+		$since = get_option( self::OPTION_DEACTIVATED_AT );
+
+		if ( is_string( $since ) && '' !== $since && function_exists( 'wc_get_order' ) ) {
+			self::invalidate_modified_since( $since );
+		}
+
+		delete_option( self::OPTION_DEACTIVATED_AT );
+		self::reset_progress();
+	}
+
+	/**
+	 * Deactivation: stop the cron and remember when listening stopped.
+	 */
+	public static function on_deactivation(): void {
+		self::unschedule();
+		update_option( self::OPTION_DEACTIVATED_AT, gmdate( 'Y-m-d H:i:s' ), false );
+	}
+
+	/**
+	 * Ensure the recurring cron event is scheduled whenever orders remain.
+	 */
+	public static function schedule(): void {
+		if ( self::is_complete() ) {
+			self::unschedule();
+			return;
+		}
+
+		if ( false === wp_next_scheduled( self::CRON_HOOK ) ) {
+			wp_schedule_event( time(), self::CRON_SCHEDULE, self::CRON_HOOK );
+		}
+	}
+
+	public static function unschedule(): void {
+		wp_clear_scheduled_hook( self::CRON_HOOK );
+	}
+
+	/**
+	 * WP-Cron callback: process one batch and cancel itself once complete.
+	 */
+	public static function handle_cron(): void {
+		self::run_batch( self::DEFAULT_BATCH_SIZE );
+
+		if ( self::is_complete() ) {
+			self::unschedule();
+		}
+	}
+
+	/**
+	 * Schedule backfill from wp-admin if not already queued.
+	 */
+	public static function maybe_schedule_in_admin(): void {
+		if ( ! current_user_can( 'manage_woocommerce' ) ) {
+			return;
+		}
+
+		if ( false !== wp_next_scheduled( self::CRON_HOOK ) ) {
+			return;
+		}
+
+		if ( ! self::is_complete() ) {
+			wp_schedule_event( time(), self::CRON_SCHEDULE, self::CRON_HOOK );
+		}
+	}
+
+	/**
+	 * Show a progress notice in wp-admin only while pre-existing orders remain.
+	 */
+	public static function render_notice(): void {
+		if ( ! current_user_can( 'manage_woocommerce' ) ) {
+			return;
+		}
+
+		$pending = self::pending_count();
+
+		if ( $pending <= 0 ) {
+			return;
+		}
+
+		$message = sprintf(
+			/* translators: %d: number of pre-existing WooCommerce orders remaining to be indexed. */
+			_n(
+				'MHM Order Finder is indexing %d pre-existing order in the background so phone, name, company, address, and tracking searches cover your store history.',
+				'MHM Order Finder is indexing %d pre-existing orders in the background so phone, name, company, address, and tracking searches cover your store history.',
+				$pending,
+				'mhm-order-finder'
+			),
+			$pending
+		);
+
+		printf(
+			'<div class="notice notice-info"><p>%s</p></div>',
+			esc_html( $message )
+		);
+	}
+
+	private static function is_marked_done(): bool {
+		return ShadowIndex::INDEX_VERSION === (string) get_option( self::OPTION_DONE, '' );
+	}
+
+	/**
+	 * Shared FROM/WHERE for "orders without the current version marker".
+	 *
+	 * @param int $below Only IDs below this one; 0 for all.
+	 * @return array{0: string, 1: list<int|string>, 2: string} SQL tail, its values, ID column.
+	 */
+	private static function pending_sql( int $below = 0 ): array {
+		global $wpdb;
+
+		$skip = $below > 0 ? ' AND %ID% < %d' : '';
+
+		if ( self::uses_hpos() ) {
+			$sql = "FROM {$wpdb->prefix}wc_orders o LEFT JOIN {$wpdb->prefix}wc_orders_meta m ON m.order_id = o.id AND m.meta_key = %s AND m.meta_value = %s WHERE o.type = 'shop_order' AND o.status NOT IN ('trash', 'auto-draft') AND m.id IS NULL" . $skip;
+			$id  = 'o.id';
+		} else {
+			$sql = "FROM {$wpdb->posts} o LEFT JOIN {$wpdb->postmeta} m ON m.post_id = o.ID AND m.meta_key = %s AND m.meta_value = %s WHERE o.post_type = 'shop_order' AND o.post_status NOT IN ('trash', 'auto-draft') AND m.meta_id IS NULL" . $skip;
+			$id  = 'o.ID';
+		}
+
+		return array(
+			str_replace( '%ID%', $id, $sql ),
+			array_merge( array( ShadowIndex::META_VERSION, ShadowIndex::INDEX_VERSION ), $below > 0 ? array( $below ) : array() ),
+			$id,
+		);
+	}
+
+	/**
+	 * Live count of pending orders; null when the query failed.
+	 */
+	private static function count_pending(): ?int {
+		global $wpdb;
+
+		if ( null !== self::$request_count ) {
+			return self::$request_count;
+		}
+
+		list( $tail, $args ) = self::pending_sql();
+
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Live backfill progress.
+		$count = $wpdb->get_var(
+			$wpdb->prepare(
+				// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare -- $tail is built in pending_sql() from $wpdb identifiers and %s/%d placeholders only.
+				"SELECT COUNT(*) {$tail}",
+				$args
+			)
+		);
+
+		if ( null === $count || '' !== $wpdb->last_error ) {
+			return null;
+		}
+
+		self::$request_count = (int) $count;
+
+		return self::$request_count;
+	}
+
+	/**
+	 * Fetch up to $limit pending order IDs below the pass cursor, newest first;
+	 * start a new pass from the top when nothing is left below it.
+	 *
+	 * @return list<int>
+	 */
+	private static function pending_order_ids( int $limit ): array {
+		$cursor = (int) get_option( self::OPTION_CURSOR, 0 );
+		$ids    = self::select_pending_ids( $limit, $cursor );
+
+		if ( array() === $ids && $cursor > 0 ) {
+			delete_option( self::OPTION_CURSOR );
+			$ids = self::select_pending_ids( $limit, 0 );
+		}
+
+		return $ids;
+	}
+
+	/**
+	 * @return list<int>
+	 */
+	private static function select_pending_ids( int $limit, int $below ): array {
+		global $wpdb;
+
+		list( $tail, $args, $id ) = self::pending_sql( $below );
+
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Batched backfill ID lookup.
+		$rows = $wpdb->get_col(
+			$wpdb->prepare(
+				// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- $id and $tail come from pending_sql(): $wpdb identifiers and placeholders only.
+				"SELECT {$id} {$tail} ORDER BY {$id} DESC LIMIT %d",
+				array_merge( $args, array( $limit ) )
+			)
+		);
+
+		return array_values( array_map( 'intval', is_array( $rows ) ? $rows : array() ) );
+	}
+
+	/**
+	 * Remove the version marker from orders that may have changed since $since.
+	 *
+	 * HPOS: wc_orders.date_updated_gmt moves on every save, so only orders
+	 * written at or after $since are reopened.
+	 *
+	 * Legacy: WooCommerce updates the posts row only when the date, status,
+	 * parent or excerpt changes (abstract-wc-order-data-store-cpt.php update());
+	 * an edit to billing fields alone leaves post_modified_gmt where it was
+	 * (measured 2026-12-19, Fable round of the Phase 1B audit). No timestamp
+	 * can tell, so every shop order is reopened. write() rewrites only rows
+	 * that differ, so the pass mostly reads.
+	 */
+	private static function invalidate_modified_since( string $since ): void {
+		global $wpdb;
+
+		if ( self::uses_hpos() ) {
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- One-off activation reconciliation.
+			$wpdb->query(
+				$wpdb->prepare(
+					// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Table names derived from $wpdb->prefix.
+					"DELETE m FROM {$wpdb->prefix}wc_orders_meta m INNER JOIN {$wpdb->prefix}wc_orders o ON o.id = m.order_id WHERE m.meta_key = %s AND o.type = 'shop_order' AND o.date_updated_gmt >= %s",
+					ShadowIndex::META_VERSION,
+					$since
+				)
+			);
+
+			return;
+		}
+
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- One-off activation reconciliation.
+		$wpdb->query(
+			$wpdb->prepare(
+				"DELETE m FROM {$wpdb->postmeta} m INNER JOIN {$wpdb->posts} p ON p.ID = m.post_id WHERE m.meta_key = %s AND p.post_type = 'shop_order'",
+				ShadowIndex::META_VERSION
+			)
+		);
+	}
+
+	private static function uses_hpos(): bool {
+		return class_exists( OrderUtil::class ) && OrderUtil::custom_orders_table_usage_is_enabled();
+	}
+}

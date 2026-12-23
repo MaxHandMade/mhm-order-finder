@@ -309,6 +309,8 @@ function add_action( $hook, $cb, $priority = 10, $args = 1 ) { $GLOBALS['hooks']
 function add_filter( ...$a ) {}
 function apply_filters( $h, $v, ...$a ) { return $v; }
 function do_action( ...$a ) {}
+function register_deactivation_hook( $f, $cb ) {}
+function register_activation_hook( $f, $cb ) {}
 function esc_html__( $s, $d = null ) { return $s; }
 function esc_html( $s ) { return $s; }
 function __( $s, $d = null ) { return $s; }

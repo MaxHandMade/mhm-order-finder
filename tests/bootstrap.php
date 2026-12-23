@@ -118,6 +118,15 @@ wp_roles();
  * mode that was requested AND that an order really lands in wc_orders. Without
  * it, a two-mode matrix could run legacy twice and stay green in both legs.
  */
+/*
+ * The store is Turkish. Decision K-001 (2026-12-19) gives a phone number typed
+ * without a prefix the store's country, and WooCommerce's default store is US:
+ * on a fresh CI database "0532 123 45 67" would become +1 532... and every
+ * phone fixture would test the wrong country. Tests about OTHER countries set
+ * their own billing country.
+ */
+update_option('woocommerce_default_country', 'TR:TR34');
+
 if ('1' === getenv('MHMORDERFINDER_HPOS')) {
 	$_sync = '\Automattic\WooCommerce\Internal\DataStores\Orders\DataSynchronizer';
 	$_ctrl = '\Automattic\WooCommerce\Internal\DataStores\Orders\CustomOrdersTableController';

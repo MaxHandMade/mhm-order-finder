@@ -111,6 +111,7 @@ final class ShippedSurfaceTest extends WP_UnitTestCase {
 		self::assertNotEmpty( self::$entries, 'The archive contains nothing under mhm-order-finder/.' );
 		self::assertDirectoryExists( self::$tree );
 		self::assertFileExists( self::$tree . '/mhm-order-finder.php' );
+		self::assertFileExists( self::$tree . '/readme.txt' );
 	}
 
 	/**
@@ -190,7 +191,7 @@ final class ShippedSurfaceTest extends WP_UnitTestCase {
 	 * archive is a WordPress.org review finding on its own.
 	 */
 	public function test_no_development_scaffolding_ships(): void {
-		$forbidden_prefixes = array( 'tests/', 'bin/', '.github/', 'build/', '.claude/' );
+		$forbidden_prefixes = array( 'tests/', 'bin/', '.github/', 'build/', '.claude/', 'src-react/' );
 
 		foreach ( $forbidden_prefixes as $prefix ) {
 			self::assertSame(
@@ -216,7 +217,13 @@ final class ShippedSurfaceTest extends WP_UnitTestCase {
 			'.distignore',
 			'.gitignore',
 			'CLAUDE.md',
+			'AGENTS.md',
+			'GEMINI.md',
 			'README.md',
+			'package.json',
+			'package-lock.json',
+			'webpack.config.js',
+			'jest.config.js',
 		);
 
 		foreach ( $forbidden_files as $file ) {
@@ -378,9 +385,45 @@ final class ShippedSurfaceTest extends WP_UnitTestCase {
 		 * 48 -> 47 on 2026-09-06: vendor/mhm/ui-core/composer.json stopped
 		 * shipping once the vendor negation was stopped from resurrecting the
 		 * bare exclusions above it. Said out loud, which is the point.
+		 *
+		 * 47 -> 48 on 2026-12-08: readme.txt added for WordPress.org
+		 * distribution (AGENTS.md and GEMINI.md excluded in .distignore).
+		 *
+		 * 48 -> 52 on 2026-12-08: Phase 1B Tasks 2-3 added src/Search/
+		 * Normalizer.php, Field.php, FieldRegistry.php and Query.php.
+		 *
+		 * 52 -> 53 on 2026-12-08: Phase 1B Task 4 added src/Search/ShadowIndex.php.
+		 *
+		 * 53 -> 55 on 2026-12-08: Phase 1B Task 5 added src/Search/Backfill.php
+		 * and src/Search/CompanyFieldNotice.php.
+		 *
+		 * 55 -> 57 on 2026-12-08: Phase 1B Task 6 added src/Search/Candidate.php
+		 * and src/Search/OrderRepository.php.
+		 *
+		 * 57 -> 61 on 2026-12-08: Phase 1B Task 7 added src/Search/SortKey.php,
+		 * MatchedOrder.php, ResultSorter.php and Cursor.php.
+		 *
+		 * 61 -> 62 on 2026-12-08: Phase 1B Task 8 added src/Search/SearchService.php.
+		 *
+		 * 62 -> 67 on 2026-12-12: Phase 1C added src/Security/MaskingPolicy.php,
+		 * src/Security/AccessPolicy.php, src/Presentation/OrderListPresenter.php,
+		 * src/Presentation/OrderDetailPresenter.php and
+		 * src/Rest/OrderSearchController.php.
+		 *
+		 * 67 -> 71 on 2026-12-12: Phase 1D added src/Admin/AdminPage.php and the
+		 * compiled admin UI bundle assets/admin/order-finder.js,
+		 * assets/admin/order-finder.asset.php, assets/admin/order-finder.css.
+		 *
+		 * 71 -> 72 on 2026-12-19: the Phase 1B audit added
+		 * src/Search/PhoneCountry.php (decision K-001: phone numbers take the
+		 * order's or the store's country calling code).
+		 *
+		 * 72 -> 73 on 2026-12-23: the Phase 1D audit added
+		 * src/Presentation/OrderAmount.php (order totals in the store's price
+		 * format on both surfaces).
 		 */
 		self::assertCount(
-			47,
+			73,
 			self::$entries,
 			"The shipped surface changed. Run: php bin/build-release.php --list-shipped\n"
 			. "Decide whether each new entry belongs in a release before updating this count."
@@ -447,6 +490,8 @@ $GLOBALS['hooks'] = array();
 
 function plugin_dir_path( $f ) { return dirname( $f ) . '/'; }
 function plugin_basename( $f ) { return basename( dirname( $f ) ) . '/' . basename( $f ); }
+function register_deactivation_hook( $f, $cb ) {}
+function register_activation_hook( $f, $cb ) {}
 function add_filter( ...$a ) {}
 function apply_filters( $h, $v, ...$a ) { return $v; }
 function do_action( ...$a ) {}

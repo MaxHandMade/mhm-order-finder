@@ -26,12 +26,19 @@ phpstan-baseline.neon
 phpstan-level0.neon
 node_modules
 build
+src-react
+package.json
+package-lock.json
+webpack.config.js
+jest.config.js
 .phpunit.result.cache
 README.md
 .claude
-# Pencere kartı (hafıza mimarisi v2) — geliştirme aracı, sevk paketinde işi yok.
-# `.claude` tek başına bunu KAPSAMAZ: kart depo kökünde ayrı bir dosyadır.
+# Pencere kartı ve yerel ajan kuralları — geliştirme aracı, sevk paketinde işi yok.
+# `.claude` tek başına bunları KAPSAMAZ: depo kökünde ayrı dosyalardır.
 CLAUDE.md
+AGENTS.md
+GEMINI.md
 
 # ─── vendor ──────────────────────────────────────────────────────────────────
 #
