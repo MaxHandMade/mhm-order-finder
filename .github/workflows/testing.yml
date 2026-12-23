@@ -122,7 +122,12 @@ jobs:
 
       # The compiled bundle is committed and shipped; src-react is not. Without
       # this step a fix in the source reaches nobody and every gate stays green.
-      - run: npm run build
+      # The old files go first: a build that writes somewhere else would leave
+      # them untouched and look like a match.
+      - name: Rebuild from nothing
+        run: |
+          rm assets/admin/order-finder.js assets/admin/order-finder.asset.php
+          npm run build
 
       - name: The committed bundle matches the source
         run: |

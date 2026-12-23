@@ -53,10 +53,10 @@ final class AdminPage {
 		if ( current_user_can( 'edit_others_shop_orders' ) ) {
 			$hook_suffix = add_submenu_page( 'woocommerce', $title, $title, 'edit_shop_orders', self::MENU_SLUG, $render );
 		} else {
-			$hook_suffix = add_menu_page( $title, $title, 'edit_shop_orders', self::MENU_SLUG, $render, 'dashicons-search', '55.7' );
+			$hook_suffix = add_menu_page( $title, $title, 'edit_shop_orders', self::MENU_SLUG, $render, 'dashicons-search', 55.7 );
 		}
 
-		// False when the user may not open the screen.
+		// add_submenu_page() answers false when the user may not open the screen.
 		self::$hook_suffix = is_string( $hook_suffix ) ? $hook_suffix : '';
 
 		if ( '' !== self::$hook_suffix ) {

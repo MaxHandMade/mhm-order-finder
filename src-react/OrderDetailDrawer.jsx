@@ -71,14 +71,14 @@ export default function OrderDetailDrawer( {
 	onClose,
 } ) {
 	const dialogRef = useRef( null );
-	const [ copied, setCopied ] = useState( null );
+	const [ status, setStatus ] = useState( null );
 
 	const copy = async ( value, confirmation ) => {
 		// Emptied first so that copying the same value again is announced again.
-		setCopied( null );
+		setStatus( null );
 		const ok = await writeClipboard( value );
-		setCopied( {
-			ok,
+		setStatus( {
+			tone: ok ? 'ok' : 'failed',
 			message: ok
 				? confirmation
 				: __(
@@ -91,6 +91,27 @@ export default function OrderDetailDrawer( {
 	useEffect( () => {
 		dialogRef.current.focus();
 	}, [] );
+
+	// Set after mounting: a live region that enters the page with its text
+	// already in it is not announced. The sighted see the order appear, so
+	// "loaded" is for screen readers only. Errors announce themselves.
+	useEffect( () => {
+		if ( loading ) {
+			setStatus( {
+				tone: 'loading',
+				message: __( 'Loading order details…', 'mhm-order-finder' ),
+			} );
+		} else {
+			setStatus(
+				error
+					? null
+					: {
+							tone: 'loaded',
+							message: __( 'Order details loaded.', 'mhm-order-finder' ),
+					  }
+			);
+		}
+	}, [ loading, error ] );
 
 	useEffect( () => {
 		const onKeyDown = ( event ) => {
@@ -167,14 +188,16 @@ export default function OrderDetailDrawer( {
 				</header>
 
 				<div
-					className={ `mhmof-drawer__status${
-						copied ? ` mhmof-drawer__status--${ copied.ok ? 'ok' : 'failed' }` : ''
-					}` }
+					className={
+						status && 'loaded' === status.tone
+							? 'screen-reader-text'
+							: `mhmof-drawer__status mhmof-drawer__status--${
+									status ? status.tone : 'idle'
+							  }`
+					}
 					role="status"
 				>
-					{ loading
-						? __( 'Loading order details…', 'mhm-order-finder' )
-						: copied && copied.message }
+					{ status && status.message }
 				</div>
 
 				<div className="mhmof-drawer__body">

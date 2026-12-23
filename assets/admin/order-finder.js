@@ -331,19 +331,36 @@ function OrderDetailDrawer({
   onClose
 }) {
   const dialogRef = (0,external_wp_element_namespaceObject.useRef)(null);
-  const [copied, setCopied] = (0,external_wp_element_namespaceObject.useState)(null);
+  const [status, setStatus] = (0,external_wp_element_namespaceObject.useState)(null);
   const copy = async (value, confirmation) => {
     // Emptied first so that copying the same value again is announced again.
-    setCopied(null);
+    setStatus(null);
     const ok = await writeClipboard(value);
-    setCopied({
-      ok,
+    setStatus({
+      tone: ok ? 'ok' : 'failed',
       message: ok ? confirmation : (0,external_wp_i18n_namespaceObject.__)('The value could not be copied. Select it and copy it by hand.', 'mhm-order-finder')
     });
   };
   (0,external_wp_element_namespaceObject.useEffect)(() => {
     dialogRef.current.focus();
   }, []);
+
+  // Set after mounting: a live region that enters the page with its text
+  // already in it is not announced. The sighted see the order appear, so
+  // "loaded" is for screen readers only. Errors announce themselves.
+  (0,external_wp_element_namespaceObject.useEffect)(() => {
+    if (loading) {
+      setStatus({
+        tone: 'loading',
+        message: (0,external_wp_i18n_namespaceObject.__)('Loading order details…', 'mhm-order-finder')
+      });
+    } else {
+      setStatus(error ? null : {
+        tone: 'loaded',
+        message: (0,external_wp_i18n_namespaceObject.__)('Order details loaded.', 'mhm-order-finder')
+      });
+    }
+  }, [loading, error]);
   (0,external_wp_element_namespaceObject.useEffect)(() => {
     const onKeyDown = event => {
       if ('Escape' === event.key) {
@@ -403,9 +420,9 @@ function OrderDetailDrawer({
           children: (0,external_wp_i18n_namespaceObject.__)('Close', 'mhm-order-finder')
         })]
       }), /*#__PURE__*/(0,external_ReactJSXRuntime_namespaceObject.jsx)("div", {
-        className: `mhmof-drawer__status${copied ? ` mhmof-drawer__status--${copied.ok ? 'ok' : 'failed'}` : ''}`,
+        className: status && 'loaded' === status.tone ? 'screen-reader-text' : `mhmof-drawer__status mhmof-drawer__status--${status ? status.tone : 'idle'}`,
         role: "status",
-        children: loading ? (0,external_wp_i18n_namespaceObject.__)('Loading order details…', 'mhm-order-finder') : copied && copied.message
+        children: status && status.message
       }), /*#__PURE__*/(0,external_ReactJSXRuntime_namespaceObject.jsxs)("div", {
         className: "mhmof-drawer__body",
         children: [error && /*#__PURE__*/(0,external_ReactJSXRuntime_namespaceObject.jsx)(InlineNotice, {

@@ -120,6 +120,37 @@ describe( 'pagination', () => {
 		] );
 	} );
 
+	test( 'a second click on Next before the answer does not skip a page', async () => {
+		apiFetch.mockImplementation( async ( { data } ) => PAGES[ data.cursor || 'first' ] );
+		render( <OrderFinderApp /> );
+		await search( 'customer' );
+
+		await act( async () => {
+			fireEvent.click( button( 'Next page' ) );
+			fireEvent.click( button( 'Next page' ) );
+		} );
+		expect( screen.getByText( '#2' ) ).toBeInTheDocument();
+		await click( 'Previous page' );
+		expect( screen.getByText( '#1' ) ).toBeInTheDocument();
+		expect( button( 'Previous page' ) ).toBeDisabled();
+	} );
+
+	test( 'retrying a failed page asks for that page, not for the first one', async () => {
+		apiFetch
+			.mockResolvedValueOnce( PAGES.first )
+			.mockResolvedValueOnce( PAGES.C1 )
+			.mockRejectedValueOnce( { message: 'Server error.' } )
+			.mockResolvedValueOnce( PAGES.C2 );
+		render( <OrderFinderApp /> );
+		await search( 'customer' );
+		await click( 'Next page' );
+		await click( 'Next page' );
+		await click( 'Try again' );
+
+		expect( sent()[ 3 ].cursor ).toBe( 'C2' );
+		expect( screen.getByText( '#3' ) ).toBeInTheDocument();
+	} );
+
 	test( 'a page with no visible order still has a way back', async () => {
 		apiFetch
 			.mockResolvedValueOnce( PAGES.first )
@@ -166,6 +197,16 @@ describe( 'the rows on screen belong to the term in the box', () => {
 		expect( screen.getByText( '#2' ) ).toBeInTheDocument();
 		expect( screen.queryByText( 'Server error.' ) ).toBeNull();
 		expect( sent()[ 2 ].term ).toBe( 'mehmet' );
+	} );
+
+	test( 'editing the term withdraws the error of the previous one at once', async () => {
+		apiFetch.mockRejectedValue( { message: 'Server error.' } );
+		render( <OrderFinderApp /> );
+		await search( 'ayse' );
+		expect( screen.getByText( 'Server error.' ) ).toBeInTheDocument();
+
+		type( 'mehmet' );
+		expect( screen.queryByText( 'Server error.' ) ).toBeNull();
 	} );
 
 	test( 'clearing the box clears results, messages and the live region', async () => {
@@ -368,6 +409,21 @@ describe( 'detail drawer', () => {
 		await click( 'View details for order #1' );
 		return within( screen.getByRole( 'dialog' ) );
 	};
+
+	test( 'the end of loading is announced, not only its start', async () => {
+		const pending = deferred();
+		apiFetch
+			.mockResolvedValueOnce( page( [ row( 1 ) ] ) )
+			.mockReturnValueOnce( pending.promise );
+		render( <OrderFinderApp /> );
+		await search( 'ayse' );
+		await click( 'View details for order #1' );
+		const status = within( screen.getByRole( 'dialog' ) ).getByRole( 'status' );
+		expect( status ).toHaveTextContent( 'Loading order details…' );
+
+		await act( async () => pending.resolve( detail( 1 ) ) );
+		expect( status ).toHaveTextContent( 'Order details loaded.' );
+	} );
 
 	test( 'copying is confirmed on screen, inside the dialog', async () => {
 		const dialog = await open( jest.fn().mockResolvedValue( undefined ) );
