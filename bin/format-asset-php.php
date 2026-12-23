@@ -26,8 +26,15 @@ if ( ! is_array( $manifest ) ) {
 	exit( 1 );
 }
 
-$deps    = isset( $manifest['dependencies'] ) && is_array( $manifest['dependencies'] ) ? $manifest['dependencies'] : array();
-$version = isset( $manifest['version'] ) && is_string( $manifest['version'] ) ? $manifest['version'] : '0.0.1';
+// No fallback values: an empty dependency list or a constant version would ship
+// a screen that does not start, or one that browsers never refetch.
+if ( empty( $manifest['dependencies'] ) || ! is_array( $manifest['dependencies'] ) || empty( $manifest['version'] ) || ! is_string( $manifest['version'] ) ) {
+	fwrite( STDERR, "Incomplete generated asset manifest: {$asset_path}\n" );
+	exit( 1 );
+}
+
+$deps    = $manifest['dependencies'];
+$version = $manifest['version'];
 
 $dep_lines = array();
 foreach ( $deps as $dep ) {
@@ -52,5 +59,9 @@ $formatted = "<?php\n"
 	. "\t'version'      => '" . addslashes( $version ) . "',\n"
 	. ");\n";
 
-file_put_contents( $asset_path, $formatted );
+if ( false === file_put_contents( $asset_path, $formatted ) ) {
+	fwrite( STDERR, "Could not write {$asset_path}\n" );
+	exit( 1 );
+}
+
 echo "Formatted {$asset_path}\n";

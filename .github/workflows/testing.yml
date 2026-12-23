@@ -91,6 +91,44 @@ jobs:
 
       - run: composer run phpstan
 
+  admin-ui:
+    name: admin-ui (Jest + committed bundle)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      # The bundle compiles ui-core components from vendor/, and the build ends
+      # with a PHP script.
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.2'
+          coverage: none
+          tools: composer
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+          cache: npm
+
+      - name: Install dependencies
+        run: composer install --no-interaction --no-progress --prefer-dist
+
+      - run: npm ci --no-audit --no-fund
+
+      - name: Announce what this gate checks
+        run: echo "Gate:admin-ui - React tests pass and assets/admin is what src-react compiles to."
+
+      - run: npm test
+
+      # The compiled bundle is committed and shipped; src-react is not. Without
+      # this step a fix in the source reaches nobody and every gate stays green.
+      - run: npm run build
+
+      - name: The committed bundle matches the source
+        run: |
+          git status --porcelain -- assets/admin
+          test -z "$(git status --porcelain -- assets/admin)"
+
   phpunit:
     name: phpunit (PHP ${{ matrix.php }}, WC ${{ matrix.woocommerce }}, ${{ matrix.db_image }}, ${{ matrix.hpos == '1' && 'HPOS' || 'legacy' }}${{ matrix.os && format(', {0}', matrix.os) || '' }})
     runs-on: ${{ matrix.os || 'ubuntu-latest' }}
