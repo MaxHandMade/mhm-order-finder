@@ -2,16 +2,16 @@
 /**
  * WordPress admin menu registration and React shell asset enqueueing.
  *
- * @package MHM\OrderFinder
+ * @package MHMOrderFinder
  */
 
 declare(strict_types=1);
 
-namespace MHM\OrderFinder\Admin;
+namespace MHMOrderFinder\Admin;
 
-use MHM\OrderFinder\Rest\OrderSearchController;
-use MHM\OrderFinder\Search\Backfill;
-use MHM\OrderFinder\Search\SearchService;
+use MHMOrderFinder\Rest\OrderSearchController;
+use MHMOrderFinder\Search\Backfill;
+use MHMOrderFinder\Search\SearchService;
 
 /**
  * Registers the WooCommerce -> Order Finder admin screen and loads its React

@@ -2,14 +2,14 @@
 /**
  * Two-way contract tests for comparison-form normalization.
  *
- * @package MHM\OrderFinder
+ * @package MHMOrderFinder
  */
 
 declare(strict_types=1);
 
-namespace MHM\OrderFinder\Tests\Search;
+namespace MHMOrderFinder\Tests\Search;
 
-use MHM\OrderFinder\Search\Normalizer;
+use MHMOrderFinder\Search\Normalizer;
 use PHPUnit\Framework\TestCase;
 
 /**

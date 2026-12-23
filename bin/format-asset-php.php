@@ -3,7 +3,7 @@
  * Normalize the @wordpress/scripts generated .asset.php manifest to WPCS and
  * declare(strict_types=1) so every shipped PHP file passes phpcs + gate-coverage.
  *
- * @package MHM\OrderFinder
+ * @package MHMOrderFinder
  */
 
 declare(strict_types=1);
@@ -51,7 +51,7 @@ $formatted = "<?php\n"
 	. "/**\n"
 	. " * Generated asset dependency manifest for the Order Finder React screen.\n"
 	. " *\n"
-	. " * @package MHM\\OrderFinder\n"
+	. " * @package MHMOrderFinder\n"
 	. " */\n\n"
 	. "declare(strict_types=1);\n\n"
 	. "return array(\n"

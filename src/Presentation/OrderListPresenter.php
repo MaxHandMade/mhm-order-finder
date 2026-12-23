@@ -2,18 +2,18 @@
 /**
  * Allowlist presenter for masked search-result list rows.
  *
- * @package MHM\OrderFinder
+ * @package MHMOrderFinder
  */
 
 declare(strict_types=1);
 
-namespace MHM\OrderFinder\Presentation;
+namespace MHMOrderFinder\Presentation;
 
-use MHM\OrderFinder\Search\FieldRegistry;
-use MHM\OrderFinder\Search\MatchedOrder;
-use MHM\OrderFinder\Search\ShadowIndex;
-use MHM\OrderFinder\Security\AccessPolicy;
-use MHM\OrderFinder\Security\MaskingPolicy;
+use MHMOrderFinder\Search\FieldRegistry;
+use MHMOrderFinder\Search\MatchedOrder;
+use MHMOrderFinder\Search\ShadowIndex;
+use MHMOrderFinder\Security\AccessPolicy;
+use MHMOrderFinder\Security\MaskingPolicy;
 use WC_Order;
 
 /**

@@ -2,15 +2,15 @@
 /**
  * Integration tests for AccessPolicy (role separation and object-level caps).
  *
- * @package MHM\OrderFinder
+ * @package MHMOrderFinder
  */
 
 declare(strict_types=1);
 
-namespace MHM\OrderFinder\Tests\Security;
+namespace MHMOrderFinder\Tests\Security;
 
-use MHM\OrderFinder\Security\AccessPolicy;
-use MHM\OrderFinder\Security\MaskingPolicy;
+use MHMOrderFinder\Security\AccessPolicy;
+use MHMOrderFinder\Security\MaskingPolicy;
 use WC_Order;
 use WP_UnitTestCase;
 

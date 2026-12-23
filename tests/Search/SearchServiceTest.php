@@ -2,15 +2,15 @@
 /**
  * End-to-end integration tests for SearchService across HPOS and legacy modes.
  *
- * @package MHM\OrderFinder
+ * @package MHMOrderFinder
  */
 
 declare(strict_types=1);
 
-namespace MHM\OrderFinder\Tests\Search;
+namespace MHMOrderFinder\Tests\Search;
 
-use MHM\OrderFinder\Search\MatchedOrder;
-use MHM\OrderFinder\Search\SearchService;
+use MHMOrderFinder\Search\MatchedOrder;
+use MHMOrderFinder\Search\SearchService;
 use WC_Order;
 use WP_UnitTestCase;
 

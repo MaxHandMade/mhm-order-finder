@@ -2,12 +2,12 @@
 /**
  * What the release archive actually contains.
  *
- * @package MHM\OrderFinder
+ * @package MHMOrderFinder
  */
 
 declare(strict_types=1);
 
-namespace MHM\OrderFinder\Tests;
+namespace MHMOrderFinder\Tests;
 
 use WP_UnitTestCase;
 use ZipArchive;
@@ -234,6 +234,21 @@ final class ShippedSurfaceTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * No hidden file ships, at any depth.
+	 *
+	 * Plugin Check reports a dot file as an ERROR (hidden_files), which blocks
+	 * a WordPress.org submission. src/.gitkeep shipped until 2026-12-24.
+	 *
+	 * Turns red if: any path component in the archive starts with a dot.
+	 */
+	public function test_no_hidden_file_ships(): void {
+		self::assertSame(
+			array(),
+			array_values( preg_grep( '#(^|/)\\.#', self::$entries ) )
+		);
+	}
+
+	/**
 	 * 🔴 The vendor negation must not hand back what the bare rules dropped.
 	 *
 	 * ".distignore" excludes bare names like "composer.json", ".git" and
@@ -428,9 +443,11 @@ final class ShippedSurfaceTest extends WP_UnitTestCase {
 		 * gained 24 files (src/Kit, new src-react components, hooks and icons,
 		 * assets/react/front.css) and lost KpiBox.jsx. Two further arrivals with
 		 * no runtime path are carved out in .distignore.
+		 *
+		 * 96 -> 95 on 2026-12-24: src/.gitkeep removed; src/ has long had files.
 		 */
 		self::assertCount(
-			96,
+			95,
 			self::$entries,
 			"The shipped surface changed. Run: php bin/build-release.php --list-shipped\n"
 			. "Decide whether each new entry belongs in a release before updating this count."
@@ -528,9 +545,9 @@ require __DIR__ . '/mhm-order-finder.php';
 
 fire( 'plugins_loaded' );
 
-echo class_exists( 'MHM\OrderFinder\Seam' ) ? 'LOADED' : 'MISSING';
-echo ':' . MHM\OrderFinder\Seam::registry()->hook_name( 'register_search_fields' );
-echo ':' . ( MHM\OrderFinder\Seam::registry()->is_declared( 'register_search_fields' ) ? 'DECLARED' : 'UNDECLARED' );
+echo class_exists( 'MHMOrderFinder\Seam' ) ? 'LOADED' : 'MISSING';
+echo ':' . MHMOrderFinder\Seam::registry()->hook_name( 'register_search_fields' );
+echo ':' . ( MHMOrderFinder\Seam::registry()->is_declared( 'register_search_fields' ) ? 'DECLARED' : 'UNDECLARED' );
 PHP;
 
 		$probe = self::$tree . '/zz-load-probe.php';

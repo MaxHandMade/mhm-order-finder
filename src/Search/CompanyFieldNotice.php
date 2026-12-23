@@ -2,12 +2,12 @@
 /**
  * Admin notice explaining the WooCommerce checkout company field prerequisite.
  *
- * @package MHM\OrderFinder
+ * @package MHMOrderFinder
  */
 
 declare(strict_types=1);
 
-namespace MHM\OrderFinder\Search;
+namespace MHMOrderFinder\Search;
 
 /**
  * WooCommerce defaults woocommerce_checkout_company_field to 'hidden', which

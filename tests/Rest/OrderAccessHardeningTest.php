@@ -2,14 +2,14 @@
 
 declare(strict_types=1);
 
-namespace MHM\OrderFinder\Tests\Rest;
+namespace MHMOrderFinder\Tests\Rest;
 
-use MHM\OrderFinder\Rest\OrderSearchController;
-use MHM\OrderFinder\Search\Candidate;
-use MHM\OrderFinder\Search\Field;
-use MHM\OrderFinder\Search\FieldRegistry;
-use MHM\OrderFinder\Search\SearchService;
-use MHM\OrderFinder\Security\MaskingPolicy;
+use MHMOrderFinder\Rest\OrderSearchController;
+use MHMOrderFinder\Search\Candidate;
+use MHMOrderFinder\Search\Field;
+use MHMOrderFinder\Search\FieldRegistry;
+use MHMOrderFinder\Search\SearchService;
+use MHMOrderFinder\Security\MaskingPolicy;
 use WC_Order;
 use WP_REST_Request;
 use WP_REST_Server;
@@ -18,7 +18,7 @@ use WP_UnitTestCase;
 /**
  * Regressions from the 2026-12-17 independent audit of access, masking and REST.
  *
- * @package MHM\OrderFinder
+ * @package MHMOrderFinder
  */
 final class OrderAccessHardeningTest extends WP_UnitTestCase {
 

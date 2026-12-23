@@ -2,12 +2,12 @@
 /**
  * Central masking rules and visibility levels for sensitive order fields.
  *
- * @package MHM\OrderFinder
+ * @package MHMOrderFinder
  */
 
 declare(strict_types=1);
 
-namespace MHM\OrderFinder\Security;
+namespace MHMOrderFinder\Security;
 
 /**
  * Pure, WordPress-free masking contract.

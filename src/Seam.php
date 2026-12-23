@@ -2,12 +2,12 @@
 /**
  * The seam between this free plugin and a paid add-on.
  *
- * @package MHM\OrderFinder
+ * @package MHMOrderFinder
  */
 
 declare(strict_types=1);
 
-namespace MHM\OrderFinder;
+namespace MHMOrderFinder;
 
 use MHMUiCore\Seam\SlotRegistry;
 use RuntimeException;

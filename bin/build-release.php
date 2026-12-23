@@ -24,7 +24,7 @@
  * requirement behind the house rule, which exists because Windows zip tools
  * write backslash separators that WordPress cannot extract.
  *
- * @package MHM\OrderFinder
+ * @package MHMOrderFinder
  */
 
 declare(strict_types=1);

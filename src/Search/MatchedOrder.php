@@ -2,12 +2,12 @@
 /**
  * One deduplicated order match and every field that matched it.
  *
- * @package MHM\OrderFinder
+ * @package MHMOrderFinder
  */
 
 declare(strict_types=1);
 
-namespace MHM\OrderFinder\Search;
+namespace MHMOrderFinder\Search;
 
 /**
  * Carries an order's ID, every matched allowlisted field name, and its

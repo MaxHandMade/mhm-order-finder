@@ -2,12 +2,12 @@
 /**
  * Whether the suite runs in the storage mode it was asked to run in.
  *
- * @package MHM\OrderFinder
+ * @package MHMOrderFinder
  */
 
 declare(strict_types=1);
 
-namespace MHM\OrderFinder\Tests;
+namespace MHMOrderFinder\Tests;
 
 use Automattic\WooCommerce\Utilities\OrderUtil;
 use WP_UnitTestCase;

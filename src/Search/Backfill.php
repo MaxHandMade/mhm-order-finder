@@ -2,12 +2,12 @@
 /**
  * Batched shadow-index backfill for pre-existing WooCommerce orders.
  *
- * @package MHM\OrderFinder
+ * @package MHMOrderFinder
  */
 
 declare(strict_types=1);
 
-namespace MHM\OrderFinder\Search;
+namespace MHMOrderFinder\Search;
 
 use Automattic\WooCommerce\Utilities\OrderUtil;
 use WC_Order;

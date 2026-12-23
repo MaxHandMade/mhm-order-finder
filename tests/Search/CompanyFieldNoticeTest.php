@@ -2,14 +2,14 @@
 /**
  * Tests for the checkout company field prerequisite notice.
  *
- * @package MHM\OrderFinder
+ * @package MHMOrderFinder
  */
 
 declare(strict_types=1);
 
-namespace MHM\OrderFinder\Tests\Search;
+namespace MHMOrderFinder\Tests\Search;
 
-use MHM\OrderFinder\Search\CompanyFieldNotice;
+use MHMOrderFinder\Search\CompanyFieldNotice;
 use WP_UnitTestCase;
 
 final class CompanyFieldNoticeTest extends WP_UnitTestCase {

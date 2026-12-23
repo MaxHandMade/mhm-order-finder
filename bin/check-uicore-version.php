@@ -16,7 +16,7 @@
  * Exit 0 when they agree, 1 when they drift, 2 when the measurement could not
  * be made at all -- a gate that cannot look must not answer "clean".
  *
- * @package MHM\OrderFinder
+ * @package MHMOrderFinder
  */
 
 declare(strict_types=1);

@@ -2,12 +2,12 @@
 /**
  * Order total as text, in the store's own price format.
  *
- * @package MHM\OrderFinder
+ * @package MHMOrderFinder
  */
 
 declare(strict_types=1);
 
-namespace MHM\OrderFinder\Presentation;
+namespace MHMOrderFinder\Presentation;
 
 use WC_Order;
 

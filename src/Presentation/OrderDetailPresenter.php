@@ -2,12 +2,12 @@
 /**
  * Allowlist presenter for the object-authorized order detail drawer.
  *
- * @package MHM\OrderFinder
+ * @package MHMOrderFinder
  */
 
 declare(strict_types=1);
 
-namespace MHM\OrderFinder\Presentation;
+namespace MHMOrderFinder\Presentation;
 
 use WC_Order;
 

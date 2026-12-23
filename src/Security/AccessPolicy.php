@@ -2,14 +2,14 @@
 /**
  * Capability and field-level visibility policy for order search and detail views.
  *
- * @package MHM\OrderFinder
+ * @package MHMOrderFinder
  */
 
 declare(strict_types=1);
 
-namespace MHM\OrderFinder\Security;
+namespace MHMOrderFinder\Security;
 
-use MHM\OrderFinder\Search\FieldRegistry;
+use MHMOrderFinder\Search\FieldRegistry;
 
 /**
  * Single source of truth for authorization and field visibility.

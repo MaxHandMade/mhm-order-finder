@@ -2,7 +2,7 @@
 /**
  * Generated asset dependency manifest for the Order Finder React screen.
  *
- * @package MHM\OrderFinder
+ * @package MHMOrderFinder
  */
 
 declare(strict_types=1);

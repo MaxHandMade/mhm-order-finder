@@ -2,15 +2,15 @@
 /**
  * Contract tests for Field, FieldRegistry, and Query.
  *
- * @package MHM\OrderFinder
+ * @package MHMOrderFinder
  */
 
 declare(strict_types=1);
 
-namespace MHM\OrderFinder\Tests\Search;
+namespace MHMOrderFinder\Tests\Search;
 
-use MHM\OrderFinder\Search\FieldRegistry;
-use MHM\OrderFinder\Search\Query;
+use MHMOrderFinder\Search\FieldRegistry;
+use MHMOrderFinder\Search\Query;
 use PHPUnit\Framework\TestCase;
 
 final class QueryTest extends TestCase {

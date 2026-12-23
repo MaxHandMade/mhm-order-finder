@@ -2,20 +2,20 @@
 /**
  * Contract tests for Seam::SLOT_SEARCH_FIELDS fail-closed extensibility.
  *
- * @package MHM\OrderFinder
+ * @package MHMOrderFinder
  */
 
 declare(strict_types=1);
 
-namespace MHM\OrderFinder\Tests\Search;
+namespace MHMOrderFinder\Tests\Search;
 
 use InvalidArgumentException;
-use MHM\OrderFinder\Search\Candidate;
-use MHM\OrderFinder\Search\Field;
-use MHM\OrderFinder\Search\FieldRegistry;
-use MHM\OrderFinder\Search\SearchService;
-use MHM\OrderFinder\Seam;
-use MHM\OrderFinder\Security\MaskingPolicy;
+use MHMOrderFinder\Search\Candidate;
+use MHMOrderFinder\Search\Field;
+use MHMOrderFinder\Search\FieldRegistry;
+use MHMOrderFinder\Search\SearchService;
+use MHMOrderFinder\Seam;
+use MHMOrderFinder\Security\MaskingPolicy;
 use RuntimeException;
 use WP_UnitTestCase;
 

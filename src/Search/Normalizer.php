@@ -2,12 +2,12 @@
 /**
  * Comparison forms for the searchable order fields.
  *
- * @package MHM\OrderFinder
+ * @package MHMOrderFinder
  */
 
 declare(strict_types=1);
 
-namespace MHM\OrderFinder\Search;
+namespace MHMOrderFinder\Search;
 
 /**
  * Pure, and deliberately free of WordPress: these rules are the contract, and a

@@ -2,21 +2,21 @@
 /**
  * REST API controller for read-only order search and authorized order detail.
  *
- * @package MHM\OrderFinder
+ * @package MHMOrderFinder
  */
 
 declare(strict_types=1);
 
-namespace MHM\OrderFinder\Rest;
+namespace MHMOrderFinder\Rest;
 
-use MHM\OrderFinder\Presentation\OrderDetailPresenter;
-use MHM\OrderFinder\Presentation\OrderListPresenter;
-use MHM\OrderFinder\Search\Backfill;
-use MHM\OrderFinder\Search\Cursor;
-use MHM\OrderFinder\Search\FieldRegistry;
-use MHM\OrderFinder\Search\Query;
-use MHM\OrderFinder\Search\SearchService;
-use MHM\OrderFinder\Security\AccessPolicy;
+use MHMOrderFinder\Presentation\OrderDetailPresenter;
+use MHMOrderFinder\Presentation\OrderListPresenter;
+use MHMOrderFinder\Search\Backfill;
+use MHMOrderFinder\Search\Cursor;
+use MHMOrderFinder\Search\FieldRegistry;
+use MHMOrderFinder\Search\Query;
+use MHMOrderFinder\Search\SearchService;
+use MHMOrderFinder\Security\AccessPolicy;
 use WC_Order;
 use WP_Error;
 use WP_HTTP_Response;

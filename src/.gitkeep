@@ -1,9 +1,0 @@
-Keeps this directory in Git.
-
-Git does not track empty directories, so without this file src/ exists locally
-and vanishes in CI - which is exactly how the first CI run failed: phpcs exited
-3 with 'The file "src" does not exist' and PHPStan reported the same path
-missing, while both were green locally.
-
-Phase 1 fills this directory with the search services. This file goes away with
-the first real class.

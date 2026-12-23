@@ -2,12 +2,12 @@
 /**
  * Country calling codes for the phone comparison form.
  *
- * @package MHM\OrderFinder
+ * @package MHMOrderFinder
  */
 
 declare(strict_types=1);
 
-namespace MHM\OrderFinder\Search;
+namespace MHMOrderFinder\Search;
 
 use WC_Order;
 

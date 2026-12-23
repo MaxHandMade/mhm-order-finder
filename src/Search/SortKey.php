@@ -2,12 +2,12 @@
 /**
  * Single source of truth for search result ordering and keyset pagination.
  *
- * @package MHM\OrderFinder
+ * @package MHMOrderFinder
  */
 
 declare(strict_types=1);
 
-namespace MHM\OrderFinder\Search;
+namespace MHMOrderFinder\Search;
 
 /**
  * The contract's four-component sort key:

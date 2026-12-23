@@ -2,15 +2,15 @@
 /**
  * One searchable field's contract.
  *
- * @package MHM\OrderFinder
+ * @package MHMOrderFinder
  */
 
 declare(strict_types=1);
 
-namespace MHM\OrderFinder\Search;
+namespace MHMOrderFinder\Search;
 
 use InvalidArgumentException;
-use MHM\OrderFinder\Security\MaskingPolicy;
+use MHMOrderFinder\Security\MaskingPolicy;
 
 /**
  * Value object holding a single searchable field's allowlist definition,

@@ -5,7 +5,7 @@ declare(strict_types=1);
 /**
  * PHPUnit bootstrap.
  *
- * @package MHM\OrderFinder
+ * @package MHMOrderFinder
  */
 
 $_tests_dir = getenv('WP_TESTS_DIR');

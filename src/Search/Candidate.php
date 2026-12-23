@@ -2,12 +2,12 @@
 /**
  * Lightweight search candidate carrying order ID and creation timestamp.
  *
- * @package MHM\OrderFinder
+ * @package MHMOrderFinder
  */
 
 declare(strict_types=1);
 
-namespace MHM\OrderFinder\Search;
+namespace MHMOrderFinder\Search;
 
 /**
  * Value object returned by OrderRepository so ResultSorter can sort without

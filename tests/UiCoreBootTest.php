@@ -2,12 +2,12 @@
 /**
  * How this plugin joins the shared mhm/ui-core copy on a site.
  *
- * @package MHM\OrderFinder
+ * @package MHMOrderFinder
  */
 
 declare(strict_types=1);
 
-namespace MHM\OrderFinder\Tests;
+namespace MHMOrderFinder\Tests;
 
 use WP_UnitTestCase;
 
