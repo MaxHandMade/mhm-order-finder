@@ -4,20 +4,20 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "3664cd2d06830438778472f25ae9ce63",
+    "content-hash": "75bf56a65733f02df316709720ac2949",
     "packages": [
         {
             "name": "mhm/ui-core",
-            "version": "v0.9.0",
+            "version": "v0.29.4",
             "source": {
                 "type": "git",
                 "url": "https://github.com/MaxHandMade/mhm-ui-core.git",
-                "reference": "6984aa43dfa544c37666ef5de4a9c661b1bbec98"
+                "reference": "62814477a11480de4a77de58969640aeac37010e"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/MaxHandMade/mhm-ui-core/zipball/6984aa43dfa544c37666ef5de4a9c661b1bbec98",
-                "reference": "6984aa43dfa544c37666ef5de4a9c661b1bbec98",
+                "url": "https://api.github.com/repos/MaxHandMade/mhm-ui-core/zipball/62814477a11480de4a77de58969640aeac37010e",
+                "reference": "62814477a11480de4a77de58969640aeac37010e",
                 "shasum": ""
             },
             "require": {
@@ -28,9 +28,9 @@
                 "php-stubs/wordpress-stubs": "^7.1",
                 "phpstan/phpstan": "^2.0",
                 "phpunit/phpunit": "^9.6",
-                "squizlabs/php_codesniffer": "^3.9",
+                "squizlabs/php_codesniffer": "^3.13.6",
                 "szepeviktor/phpstan-wordpress": "^2.0",
-                "wp-coding-standards/wpcs": "^3.2",
+                "wp-coding-standards/wpcs": "^3.4.1",
                 "yoast/phpunit-polyfills": "^2.0"
             },
             "type": "library",
@@ -66,24 +66,34 @@
                 "check:no-i18n": [
                     "@php ./bin/check-no-i18n.php"
                 ],
+                "dump:kit-classes": [
+                    "@php ./bin/dump-kit-classes.php"
+                ],
+                "check:kit-parity": [
+                    "@php ./bin/dump-kit-classes.php --check"
+                ],
+                "check:icon-concepts": [
+                    "@php ./bin/check-icon-concepts.php --anchor=mhmuicore_stat_card_html --anchor=mhmuicore_stats_grid_html --anchor=ui-core/src-react/components/Stat --anchor=AssetManager::stats_grid_html --expect-raw=2 tests/Fixtures/icon-concepts"
+                ],
                 "check": [
                     "@phpcs",
                     "@phpstan",
                     "@test",
                     "@check:php-namespace",
                     "@check:error-prefix",
-                    "@check:no-i18n"
+                    "@check:no-i18n",
+                    "@check:kit-parity"
                 ]
             },
             "license": [
                 "GPL-2.0-or-later"
             ],
-            "description": "Shared WordPress UI infrastructure for MHM plugins: component factory, React admin kit, free-core/Pro tier seam.",
+            "description": "Shared WordPress UI infrastructure for MHM plugins: component factory, React admin kit, core/extension seam.",
             "support": {
-                "source": "https://github.com/MaxHandMade/mhm-ui-core/tree/v0.9.0",
+                "source": "https://github.com/MaxHandMade/mhm-ui-core/tree/v0.29.4",
                 "issues": "https://github.com/MaxHandMade/mhm-ui-core/issues"
             },
-            "time": "2026-09-05T21:50:45+00:00"
+            "time": "2026-11-30T08:10:46+00:00"
         }
     ],
     "packages-dev": [

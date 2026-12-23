@@ -118,9 +118,9 @@ final class ShippedSurfaceTest extends WP_UnitTestCase {
 	 * ui-core ships WHOLE. Nothing is pruned from vendor/.
 	 *
 	 * The loader arbitrates versions across every plugin on the site and the
-	 * highest registered copy serves all of them. This plugin registers 0.9.0
-	 * and Rentiva registers 0.7.0, so OUR copy wins - and a class we deleted to
-	 * save bytes would be fatal in a sibling plugin that still calls it.
+	 * highest registered copy serves all of them. Whenever ours is the newest,
+	 * a class we deleted to save bytes would be fatal in a sibling plugin that
+	 * still calls it.
 	 *
 	 * Turns red if: .distignore starts pruning inside vendor/mhm/ui-core, or
 	 * the bare "vendor" line comes back and drops the package entirely.
@@ -149,17 +149,19 @@ final class ShippedSurfaceTest extends WP_UnitTestCase {
 	}
 
 	/**
-	 * The five items with no runtime path are the only things removed.
+	 * The items with no runtime path are the only things removed.
 	 *
-	 * PurityScanner and ProLock matter beyond size: both carry the vocabulary
-	 * of a paid tier, and a WordPress.org reviewer greps the free archive for
-	 * exactly that shape.
+	 * PurityScanner, ProLock and components.json matter beyond size: they carry
+	 * the vocabulary of a paid tier, and a WordPress.org reviewer greps the free
+	 * archive for exactly that shape.
 	 *
 	 * Turns red if: any negation line is dropped from .distignore.
 	 */
 	public function test_the_items_with_no_runtime_path_are_absent(): void {
 		$forbidden = array(
 			'vendor/mhm/ui-core/src/Seam/PurityScanner.php',
+			'vendor/mhm/ui-core/src/Kit/IconConceptScanner.php',
+			'vendor/mhm/ui-core/src-react/components.json',
 			'vendor/mhm/ui-core/src-react/components/ProLock.jsx',
 			'vendor/mhm/ui-core/assets/react/pro.css',
 			'vendor/mhm/ui-core/README.md',
@@ -421,9 +423,14 @@ final class ShippedSurfaceTest extends WP_UnitTestCase {
 		 * 72 -> 73 on 2026-12-23: the Phase 1D audit added
 		 * src/Presentation/OrderAmount.php (order totals in the store's price
 		 * format on both surfaces).
+		 *
+		 * 73 -> 96 on 2026-12-23: mhm/ui-core 0.9.0 -> 0.29.4. Its runtime trees
+		 * gained 24 files (src/Kit, new src-react components, hooks and icons,
+		 * assets/react/front.css) and lost KpiBox.jsx. Two further arrivals with
+		 * no runtime path are carved out in .distignore.
 		 */
 		self::assertCount(
-			73,
+			96,
 			self::$entries,
 			"The shipped surface changed. Run: php bin/build-release.php --list-shipped\n"
 			. "Decide whether each new entry belongs in a release before updating this count."

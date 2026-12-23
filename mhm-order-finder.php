@@ -67,7 +67,7 @@ define( 'MHMORDERFINDER_UI_CORE_DIR', MHMORDERFINDER_PLUGIN_DIR . 'vendor/mhm/ui
  * define MHMUICORE_VERSION on the spot and turn every other copy's bootstrap
  * into a no-op -- the first plugin WordPress loaded would win instead of the
  * newest package. This plugin is expected to share sites with Rentiva and its
- * Pro add-on, which both register 0.7.0.
+ * Pro add-on, which register copies of their own.
  *
  * The literal must equal the version of the package in our own vendor/. Under-
  * reporting hands the site to an older sibling's copy; over-reporting hands it
@@ -81,7 +81,7 @@ if ( file_exists( $mhmorderfinder_ui_core_register ) ) {
 	require_once $mhmorderfinder_ui_core_register;
 
 	mhmuicore_register(
-		'0.9.0',
+		'0.29.4',
 		MHMORDERFINDER_UI_CORE_DIR . '/bootstrap.php'
 	);
 }

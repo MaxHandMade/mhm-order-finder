@@ -41,7 +41,7 @@ const external_wp_i18n_namespaceObject = window["wp"]["i18n"];
  *
  * The wording is a prop, not a built-in string: ui-core is a package, not a plugin, so it
  * has no text domain of its own and cannot ship a translatable message. Passing the
- * fallback in also keeps @wordpress/components out of this package's dependency surface.
+ * fallback in also keeps `@wordpress/components` out of this package's dependency surface.
  */
 class ErrorBoundary extends external_wp_element_namespaceObject.Component {
   state = {
@@ -96,44 +96,497 @@ function InlineNotice({
     })]
   });
 }
+;// ./vendor/mhm/ui-core/src-react/hooks/useBrowserLayoutEffect.js
+
+
+/**
+ * useLayoutEffect in a browser, useEffect where there is no DOM.
+ *
+ * The kit's layout effects (DataTable cell roles, SelectAll's indeterminate
+ * box, Widget's focus return) must run before paint in the browser. Rendered
+ * to a string on a server (renderToString, a test, a static export) a layout
+ * effect does nothing, and React 18 logs a warning for each one; useEffect
+ * does nothing there either, silently. Decided once, at import: `window` does
+ * not appear or disappear while a page runs.
+ *
+ * Internal to the kit, not exported from src-react/index.js.
+ */
+const useBrowserLayoutEffect = typeof window !== 'undefined' && typeof window.document !== 'undefined' ? external_wp_element_namespaceObject.useLayoutEffect : external_wp_element_namespaceObject.useEffect;
+/* harmony default export */ const hooks_useBrowserLayoutEffect = (useBrowserLayoutEffect);
+;// ./vendor/mhm/ui-core/src-react/icons.js
+/**
+ * The kit's semantic icon vocabulary -- JSX twin of src/Kit/Icons.php.
+ *
+ * Same seed table, same resolution order, same last-write-wins registration.
+ * Gate 6 parses the PHP twin's SEED out of its source and compares it pair by
+ * pair with this object.
+ *
+ * SCOPE, AND HOW IT DIFFERS FROM THE PHP TWIN: this registry lives in the
+ * bundle that imports it. Two plugins that each bundle the kit each get their
+ * own, so one product's registerIcons() does NOT reach another product's
+ * bundle -- while the PHP twin's registry IS shared, because there the winning
+ * ui-core copy serves everybody. Each product registers in its own bundle.
+ *
+ * No key of SEED may be a real Dashicon name: a consumer writing that raw
+ * suffix today must keep seeing the same icon tomorrow (see Icons.php).
+ */
+const SEED = {
+  revenue: 'money-alt',
+  total: 'chart-bar',
+  count: 'list-view',
+  rate: 'chart-line',
+  customers: 'admin-users',
+  items: 'products',
+  pending: 'clock',
+  active: 'yes-alt',
+  new: 'plus-alt',
+  returning: 'update',
+  time: 'calendar-alt',
+  place: 'location-alt'
+};
+
+// Prototype-free: a plain {} answers for 'constructor', 'toString' and
+// '__proto__', which the PHP twin never does -- the two would print different
+// classes for the same prop. Object.hasOwn below guards SEED, an object
+// literal this module does not control the prototype of.
+let registered = Object.create(null);
+
+/**
+ * Register product concepts. The last registration of a concept wins; entries
+ * that are not string => non-empty-string are skipped.
+ *
+ * DIVERGENCE FROM PHP TWIN: numeric-keyed entries. In PHP, array( 42 =>
+ * 'chart-pie' ) stores int 42, which is_string() rejects and the twin skips.
+ * In JS, Object.entries() yields '42' (string), so the same entry registers.
+ * This divergence could be closed — we could reject numeric-keyed entries
+ * to mimic PHP's int/string distinction. We don't, because that rule would
+ * bind PHP's array-key behavior (a language artifact) into the vocabulary's
+ * design. The vocabulary owns what concept maps to what icon; PHP's array
+ * backend is not its concern. In practice, concept names are words
+ * (vehicles, revenue, ...), never numeric strings, so the risk is null.
+ *
+ * @param {Object} map Concept -> Dashicon suffix.
+ */
+function registerIcons(map) {
+  if (!map || typeof map !== 'object') {
+    return;
+  }
+  for (const [concept, suffix] of Object.entries(map)) {
+    if (concept === '' || typeof suffix !== 'string' || suffix === '') {
+      continue;
+    }
+    registered[concept] = suffix;
+  }
+}
+
+/**
+ * Resolve an `icon` value: a concept becomes its suffix, anything else passes
+ * through unchanged (K1). A non-string is stringified, never thrown on.
+ *
+ * @param {string} value Concept or raw Dashicon suffix.
+ * @return {string} Dashicon suffix.
+ */
+function resolveIcon(value) {
+  if (value === undefined || value === null) {
+    return '';
+  }
+  const key = String(value);
+  if (key in registered) {
+    return registered[key];
+  }
+  return Object.hasOwn(SEED, key) ? SEED[key] : key;
+}
+
+/**
+ * Drop every registration. A TEST SEAM; deliberately not re-exported from
+ * index.js -- nothing in a consumer's bundle should reset a shared vocabulary.
+ */
+function resetIcons() {
+  registered = Object.create(null);
+}
+;// ./vendor/mhm/ui-core/src-react/hooks/usePersistentOpen.js
+
+
+/**
+ * Reads a remembered open state: '1' is open, '0' is closed, anything else
+ * -- a missing key, another value, or storage that throws (a private window,
+ * blocked site data) -- is `fallback`. Never logs.
+ *
+ * @param {?string} key      localStorage key, or nothing for no storage.
+ * @param {boolean} fallback The value when nothing usable is stored.
+ * @return {boolean} The open state.
+ */
+function readOpen(key, fallback) {
+  if (!key) {
+    return fallback;
+  }
+  try {
+    const value = window.localStorage.getItem(key);
+    if (value === '1') {
+      return true;
+    }
+    if (value === '0') {
+      return false;
+    }
+  } catch {
+    // Storage is unavailable: the default is the answer.
+  }
+  return fallback;
+}
+
+/**
+ * An open/closed state that survives a reload when it is given a key.
+ *
+ * Without `storageKey` it is plain component state. With one, the first
+ * value is read from localStorage once, and read again whenever the key
+ * changes (a consumer that keys by layout gets the new layout's state on the
+ * same render); every `setOpen` writes '1' or '0' under the current key.
+ * Storage that throws is treated as empty -- the default wins, nothing is
+ * logged.
+ *
+ * @param {?string} storageKey  localStorage key; omit for no storage.
+ * @param {boolean} defaultOpen The state when nothing is stored.
+ * @return {Array} [ open, setOpen( next ) ]
+ */
+function usePersistentOpen(storageKey, defaultOpen) {
+  const [state, setState] = (0,external_wp_element_namespaceObject.useState)(() => ({
+    key: storageKey,
+    open: readOpen(storageKey, defaultOpen)
+  }));
+  let current = state;
+  if (state.key !== storageKey) {
+    // The key changed: re-read during render (React's "adjust state when
+    // a prop changes" pattern), so no frame shows the old key's state.
+    current = {
+      key: storageKey,
+      open: readOpen(storageKey, defaultOpen)
+    };
+    setState(current);
+  }
+  const setOpen = (0,external_wp_element_namespaceObject.useCallback)(next => {
+    const value = !!next;
+    setState({
+      key: storageKey,
+      open: value
+    });
+    if (!storageKey) {
+      return;
+    }
+    try {
+      window.localStorage.setItem(storageKey, value ? '1' : '0');
+    } catch {
+      // Storage is unavailable: the state still changes for this view.
+    }
+  }, [storageKey]);
+  return [current.open, setOpen];
+}
+/* harmony default export */ const hooks_usePersistentOpen = ((/* unused pure expression or super */ null && (usePersistentOpen)));
 ;// ./vendor/mhm/ui-core/src-react/components/Widget.jsx
+
+
+
+
+
+/** @typedef {import('react').ReactNode} ReactNode */
+
+const HIDDEN_STYLE = {
+  display: 'none'
+};
 
 /**
  * A titled panel -- the box most admin screens are made of.
  *
- * @param {Object} props
- * @param {string} props.title      Translated title.
- * @param {string} [props.subtitle] Translated subtitle.
- * @param {string} [props.icon]     Dashicons class suffix.
- * @param {*}      [props.actions]  Nodes rendered at the right of the header.
- * @param {*}      props.children   Body.
+ * Collapsible (0.17.0, opt-in): the heading holds a disclosure button
+ * (`aria-expanded`, `aria-controls` = the body's id) whose name is the title
+ * and subtitle; a closed card hides its body with `hidden` (it stays mounted,
+ * so typed input survives) and drops its `actions`. When a card closes with
+ * focus inside its body or its actions, focus moves to the toggle. A call without
+ * `collapsible` renders the 0.16.0 markup unchanged.
+ *
+ * @param {Object}                  props
+ * @param {string}                  props.title         Translated title.
+ * @param {string}                  [props.subtitle]    Translated subtitle.
+ * @param {string}                  [props.icon]        Dashicons class suffix, or a registered
+ *                                                      icon concept (see src-react/icons.js).
+ * @param {ReactNode}               [props.actions]     Nodes rendered at the right of the header
+ *                                                      (a collapsible card shows them only while open).
+ * @param {2|3}                     [props.level]       Heading level; 2 (a page section) or 3
+ *                                                      (default). Anything else is 3.
+ * @param {'card'|'plain'}          [props.variant]     `plain` drops the header band and
+ *                                                      pads the card itself. Anything else is card.
+ * @param {boolean}                 [props.collapsible] Opt-in disclosure mode. Default false.
+ * @param {boolean}                 [props.defaultOpen] Uncontrolled start state when nothing is
+ *                                                      stored. Default true.
+ * @param {string}                  [props.storageKey]  Uncontrolled only: localStorage key that
+ *                                                      remembers the state ('1' open, '0' closed).
+ * @param {boolean}                 [props.open]        Controlled state. When given, `defaultOpen`
+ *                                                      and `storageKey` are ignored and a click
+ *                                                      only calls `onToggle( ! open )`.
+ * @param {(open: boolean) => void} [props.onToggle]    Called with the next state on every click,
+ *                                                      in both modes.
+ * @param {ReactNode}               props.children      Body.
  */
 function Widget({
   title,
   subtitle,
   icon,
   actions,
+  level,
+  variant,
+  collapsible = false,
+  defaultOpen = true,
+  storageKey,
+  open,
+  onToggle,
   children
 }) {
+  const bodyId = (0,external_wp_element_namespaceObject.useId)();
+  const toggleRef = (0,external_wp_element_namespaceObject.useRef)(null);
+  const bodyRef = (0,external_wp_element_namespaceObject.useRef)(null);
+  const controlled = open !== undefined;
+  const [stored, setStored] = usePersistentOpen(collapsible && !controlled ? storageKey : undefined, defaultOpen);
+  let isOpen = stored;
+  if (!collapsible) {
+    isOpen = true;
+  } else if (controlled) {
+    isOpen = !!open;
+  }
+
+  // A closing card must not strand focus inside a hidden body or on an
+  // action that unmounts with it: hand it to the toggle. Runs before paint.
+  // An action is already gone by then (and browsers do not reliably fire
+  // blur on removal), so the last focus inside the body or the actions is
+  // tracked from focus events instead of read from the active element.
+  // Focus the user already gave to the page (a click on empty space) is
+  // forgotten, so a later close does not pull it back or scroll the page.
+  const actionsRef = (0,external_wp_element_namespaceObject.useRef)(null);
+  const lastInside = (0,external_wp_element_namespaceObject.useRef)(null);
+  const togglePressed = (0,external_wp_element_namespaceObject.useRef)(false);
+  // A blur to nowhere waiting to settle (see onBlur), and its node.
+  const releaseTimer = (0,external_wp_element_namespaceObject.useRef)(null);
+  const releaseTarget = (0,external_wp_element_namespaceObject.useRef)(null);
+  // A blur to nowhere caused by a primary press on the toggle, held until
+  // the press ends; and the undo for that press's document listeners.
+  const heldBlur = (0,external_wp_element_namespaceObject.useRef)(null);
+  const pressEnd = (0,external_wp_element_namespaceObject.useRef)(null);
+  (0,external_wp_element_namespaceObject.useEffect)(() => () => {
+    clearTimeout(releaseTimer.current);
+    if (pressEnd.current) {
+      pressEnd.current();
+    }
+  }, []);
+  const wasOpen = (0,external_wp_element_namespaceObject.useRef)(isOpen);
+  hooks_useBrowserLayoutEffect(() => {
+    const closed = wasOpen.current && !isOpen;
+    wasOpen.current = isOpen;
+    const body = bodyRef.current;
+    // React clears a removed inline style to `style=""`; an open body
+    // carries no style attribute at all.
+    if (isOpen && body && body.getAttribute('style') === '') {
+      body.removeAttribute('style');
+    }
+    const doc = body && body.ownerDocument;
+    if (!closed || !toggleRef.current || !doc) {
+      return;
+    }
+    const last = lastInside.current;
+    const active = doc.activeElement;
+    // A blur to nowhere from this very node has not settled yet and the
+    // page holds focus: the close came in the same click that gave focus
+    // to the page.
+    const released = releaseTimer.current !== null && releaseTarget.current === last && (!active || active === doc.body);
+    // Stranded: focus sits in the hidden body, or it was last in the body
+    // or on a now-removed action and has not gone anywhere else since.
+    const stranded = body.contains(active) || last && !released && (!active || active === doc.body || !active.isConnected) && (!last.isConnected || body.contains(last));
+    lastInside.current = null;
+    if (stranded) {
+      toggleRef.current.focus();
+    }
+  }, [isOpen]);
+  const Heading = level === 2 ? 'h2' : 'h3';
+  const classes = ['mhmui-widget'];
+  if (level === 2) {
+    classes.push('mhmui-widget--level-2');
+  }
+  if (variant === 'plain') {
+    classes.push('mhmui-widget--plain');
+  }
+  if (collapsible) {
+    classes.push('mhmui-widget--collapsible');
+    if (!isOpen) {
+      classes.push('mhmui-widget--collapsed');
+    }
+  }
+  const iconNode = icon && /*#__PURE__*/(0,external_ReactJSXRuntime_namespaceObject.jsx)("span", {
+    className: `dashicons dashicons-${resolveIcon(icon)}`,
+    "aria-hidden": "true"
+  });
+  const subtitleNode = subtitle && /*#__PURE__*/(0,external_ReactJSXRuntime_namespaceObject.jsx)("span", {
+    className: "mhmui-widget__subtitle",
+    children: subtitle
+  });
+  if (!collapsible) {
+    return /*#__PURE__*/(0,external_ReactJSXRuntime_namespaceObject.jsxs)("section", {
+      className: classes.join(' '),
+      children: [/*#__PURE__*/(0,external_ReactJSXRuntime_namespaceObject.jsxs)("header", {
+        className: "mhmui-widget__header",
+        children: [/*#__PURE__*/(0,external_ReactJSXRuntime_namespaceObject.jsxs)(Heading, {
+          className: "mhmui-widget__title",
+          children: [iconNode, title, subtitleNode]
+        }), actions && /*#__PURE__*/(0,external_ReactJSXRuntime_namespaceObject.jsx)("div", {
+          className: "mhmui-widget__actions",
+          children: actions
+        })]
+      }), /*#__PURE__*/(0,external_ReactJSXRuntime_namespaceObject.jsx)("div", {
+        className: "mhmui-widget__body",
+        children: children
+      })]
+    });
+  }
+  const toggle = () => {
+    togglePressed.current = false;
+    heldBlur.current = null;
+    const next = !isOpen;
+    if (!controlled) {
+      setStored(next);
+    }
+    if (onToggle) {
+      onToggle(next);
+    }
+  };
+  const onFocus = event => {
+    const target = event.target;
+    const inside = bodyRef.current && bodyRef.current.contains(target) || actionsRef.current && actionsRef.current.contains(target);
+    lastInside.current = inside ? target : null;
+    togglePressed.current = false;
+  };
+  // Forget a node only once the page really holds focus: not while it is
+  // still the active element (the window lost focus and will return there).
+  const releaseIfOnPage = left => {
+    const doc = left.ownerDocument;
+    const active = doc.activeElement;
+    if (lastInside.current === left && (!active || active === doc.body)) {
+      lastInside.current = null;
+    }
+  };
+  const onBlur = event => {
+    const next = event.relatedTarget;
+    if (next) {
+      // Focus moved to a known place outside the card: forget it.
+      if (!event.currentTarget.contains(next)) {
+        lastInside.current = null;
+      }
+      return;
+    }
+    // No relatedTarget: either focus went nowhere (a click on empty page
+    // space -- the page holds it now, and a later close must not pull it
+    // back) or the window itself lost focus (alt-tab, DevTools -- the
+    // active element stays put and focus comes back to it).
+    const left = event.target;
+    if (togglePressed.current) {
+      // A press on the toggle in a browser that does not focus a
+      // clicked button: its click closes the card and hands focus to
+      // the toggle. Hold the decision until the press ends.
+      heldBlur.current = left;
+      return;
+    }
+    // Decide once the blur has settled.
+    clearTimeout(releaseTimer.current);
+    releaseTarget.current = left;
+    releaseTimer.current = setTimeout(() => {
+      releaseTimer.current = null;
+      releaseTarget.current = null;
+      releaseIfOnPage(left);
+    }, 0);
+  };
+  const onMouseDown = event => {
+    // Only a primary press can turn into a click on the toggle.
+    if (event.button !== 0) {
+      return;
+    }
+    if (pressEnd.current) {
+      pressEnd.current();
+    }
+    togglePressed.current = true;
+    heldBlur.current = null;
+    const doc = event.currentTarget.ownerDocument;
+    let timer = null;
+    const settle = () => {
+      doc.removeEventListener('mouseup', onUp, true);
+      doc.removeEventListener('pointercancel', onUp, true);
+    };
+    // The press ended. A click on the toggle, if one follows, runs before
+    // this timer and takes the held blur; otherwise (released elsewhere,
+    // cancelled) the held blur is decided like any other.
+    function onUp() {
+      settle();
+      timer = setTimeout(() => {
+        pressEnd.current = null;
+        togglePressed.current = false;
+        const left = heldBlur.current;
+        heldBlur.current = null;
+        if (left) {
+          releaseIfOnPage(left);
+        }
+      }, 0);
+    }
+    doc.addEventListener('mouseup', onUp, true);
+    doc.addEventListener('pointercancel', onUp, true);
+    pressEnd.current = () => {
+      settle();
+      clearTimeout(timer);
+    };
+  };
   return /*#__PURE__*/(0,external_ReactJSXRuntime_namespaceObject.jsxs)("section", {
-    className: "mhmui-widget",
+    className: classes.join(' '),
+    onFocus: onFocus,
+    onBlur: onBlur,
     children: [/*#__PURE__*/(0,external_ReactJSXRuntime_namespaceObject.jsxs)("header", {
       className: "mhmui-widget__header",
-      children: [/*#__PURE__*/(0,external_ReactJSXRuntime_namespaceObject.jsxs)("h3", {
+      children: [/*#__PURE__*/(0,external_ReactJSXRuntime_namespaceObject.jsx)(Heading, {
         className: "mhmui-widget__title",
-        children: [icon && /*#__PURE__*/(0,external_ReactJSXRuntime_namespaceObject.jsx)("span", {
-          className: `dashicons dashicons-${icon}`,
-          "aria-hidden": "true"
-        }), title, subtitle && /*#__PURE__*/(0,external_ReactJSXRuntime_namespaceObject.jsx)("span", {
-          className: "mhmui-widget__subtitle",
-          children: subtitle
-        })]
-      }), actions && /*#__PURE__*/(0,external_ReactJSXRuntime_namespaceObject.jsx)("div", {
+        children: /*#__PURE__*/(0,external_ReactJSXRuntime_namespaceObject.jsxs)("button", {
+          ref: toggleRef,
+          type: "button",
+          className: "mhmui-widget__toggle",
+          "aria-expanded": isOpen ? 'true' : 'false',
+          "aria-controls": bodyId,
+          onClick: toggle,
+          onMouseDown: onMouseDown,
+          children: [iconNode, title, subtitleNode && ' ', subtitleNode, /*#__PURE__*/(0,external_ReactJSXRuntime_namespaceObject.jsx)("span", {
+            className: "mhmui-widget__chevron",
+            "aria-hidden": "true",
+            children: /*#__PURE__*/(0,external_ReactJSXRuntime_namespaceObject.jsx)("svg", {
+              width: "16",
+              height: "16",
+              viewBox: "0 0 24 24",
+              fill: "none",
+              stroke: "currentColor",
+              strokeWidth: "2",
+              strokeLinecap: "round",
+              strokeLinejoin: "round",
+              "aria-hidden": "true",
+              focusable: "false",
+              children: /*#__PURE__*/(0,external_ReactJSXRuntime_namespaceObject.jsx)("path", {
+                d: "M6 9l6 6 6-6"
+              })
+            })
+          })]
+        })
+      }), isOpen && actions && /*#__PURE__*/(0,external_ReactJSXRuntime_namespaceObject.jsx)("div", {
+        ref: actionsRef,
         className: "mhmui-widget__actions",
         children: actions
       })]
     }), /*#__PURE__*/(0,external_ReactJSXRuntime_namespaceObject.jsx)("div", {
+      ref: bodyRef,
       className: "mhmui-widget__body",
+      id: bodyId,
+      hidden: !isOpen
+      // Inline, so a consumer's own `display` rule on the body cannot
+      // show a closed card (the kit writes no !important).
+      ,
+      style: isOpen ? undefined : HIDDEN_STYLE,
       children: children
     })]
   });
