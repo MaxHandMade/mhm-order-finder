@@ -102,14 +102,17 @@ class ScaffoldContractTest extends WP_UnitTestCase
 	 * The plugin header must declare WooCommerce dependency and tested range,
 	 * and readme.txt Stable tag must stay aligned with the plugin version.
 	 *
-	 * Turns red if: Requires Plugins, WC requires at least, WC tested up to,
-	 * or readme.txt Stable tag is dropped or drifts out of sync.
+	 * Turns red if: Requires at least, Requires PHP, Requires Plugins, WC requires
+	 * at least, WC tested up to, or readme.txt Stable tag is dropped or drifts out
+	 * of sync.
 	 */
 	public function test_plugin_header_declares_woocommerce_metadata_and_readme_version_parity(): void
 	{
 		$headers = get_file_data(
 			MHMORDERFINDER_PLUGIN_FILE,
 			array(
+				'RequiresAtLeast' => 'Requires at least',
+				'RequiresPHP'     => 'Requires PHP',
 				'RequiresPlugins' => 'Requires Plugins',
 				'WCRequires'      => 'WC requires at least',
 				'WCTested'        => 'WC tested up to',
@@ -123,9 +126,9 @@ class ScaffoldContractTest extends WP_UnitTestCase
 			'Plugin header must declare Requires Plugins: woocommerce.'
 		);
 		$this->assertSame(
-			'10.8',
+			'11.1',
 			$headers['WCRequires'],
-			'Plugin header must declare WC requires at least: 10.8.'
+			'Plugin header must declare WC requires at least: 11.1.'
 		);
 		$this->assertNotSame(
 			'',
@@ -151,8 +154,10 @@ class ScaffoldContractTest extends WP_UnitTestCase
 			$readme['StableTag'],
 			'readme.txt Stable tag and MHMORDERFINDER_VERSION have drifted apart.'
 		);
-		$this->assertSame('6.9', $readme['RequiresAtLeast']);
-		$this->assertSame('8.2', $readme['RequiresPHP']);
+		$this->assertSame('7.0', $headers['RequiresAtLeast']);
+		$this->assertSame('8.3', $headers['RequiresPHP']);
+		$this->assertSame($headers['RequiresAtLeast'], $readme['RequiresAtLeast']);
+		$this->assertSame($headers['RequiresPHP'], $readme['RequiresPHP']);
 	}
 
 	/**

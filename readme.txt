@@ -1,9 +1,9 @@
 === MHM Order Finder for WooCommerce ===
 Contributors: maxhandmade
 Tags: woocommerce, orders, order search, hpos, customer support
-Requires at least: 6.9
+Requires at least: 7.0
 Tested up to: 7.2
-Requires PHP: 8.2
+Requires PHP: 8.3
 Stable tag: 0.0.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -35,14 +35,14 @@ It does not replace or alter the native WooCommerce Orders screen. Instead, it p
 
 = Requirements =
 
-* WordPress 6.9 or higher
-* WooCommerce 10.8 or higher (tested up to WooCommerce 11.4)
-* PHP 8.2 or higher (PHP 8.3+ recommended)
+* WordPress 7.0 or higher
+* WooCommerce 11.1 or higher (tested up to WooCommerce 11.4)
+* PHP 8.3 or higher
 * MariaDB 10.11+ or MySQL 8.4+
 
 == Installation ==
 
-1. Ensure WooCommerce 10.8 or higher is installed and active.
+1. Ensure WooCommerce 11.1 or higher is installed and active.
 2. Upload the `mhm-order-finder` directory to `/wp-content/plugins/`, or install the plugin through the WordPress Plugins screen.
 3. Activate **MHM Order Finder for WooCommerce** through the Plugins screen in WordPress.
 

@@ -33,7 +33,7 @@ jobs:
 
       - uses: shivammathur/setup-php@v2
         with:
-          php-version: '8.2'
+          php-version: '8.3'
           coverage: none
           tools: composer
 
@@ -75,7 +75,7 @@ jobs:
 
       - uses: shivammathur/setup-php@v2
         with:
-          php-version: '8.2'
+          php-version: '8.3'
           coverage: none
           tools: composer
 
@@ -101,7 +101,7 @@ jobs:
       # with a PHP script.
       - uses: shivammathur/setup-php@v2
         with:
-          php-version: '8.2'
+          php-version: '8.3'
           coverage: none
           tools: composer
 
@@ -135,7 +135,7 @@ jobs:
           test -z "$(git status --porcelain -- assets/admin)"
 
   phpunit:
-    name: phpunit (PHP ${{ matrix.php }}, WC ${{ matrix.woocommerce }}, ${{ matrix.db_image }}, ${{ matrix.hpos == '1' && 'HPOS' || 'legacy' }}${{ matrix.os && format(', {0}', matrix.os) || '' }})
+    name: phpunit (PHP ${{ matrix.php }}, WP ${{ matrix.wp }}, WC ${{ matrix.woocommerce }}, ${{ matrix.db_image }}, ${{ matrix.hpos == '1' && 'HPOS' || 'legacy' }}${{ matrix.os && format(', {0}', matrix.os) || '' }})
     runs-on: ${{ matrix.os || 'ubuntu-latest' }}
     strategy:
       fail-fast: false
@@ -146,15 +146,17 @@ jobs:
         # explicit list says exactly which nine jobs run and nothing has to be
         # inferred.
         #
-        # PHP: the all-minimum corner (8.2) and the all-current one (8.4) both
-        # matter; 8.3 is in because it is the single most common PHP version in
-        # the wild (24.85% of installs, measured 2026-08-25).
+        # PHP: 8.3 is the declared minimum, 8.5 the newest version supported
+        # (K-004, 2026-12-24).
         #
-        # WooCommerce: 10.8.0 is the declared minimum. A backwards-compatibility
-        # claim that is only written down and never executed is not a claim.
+        # WordPress and WooCommerce: 7.0 and 11.1.0 are the declared minimums. A
+        # backwards-compatibility claim that is only written down and never
+        # executed is not a claim. They run together because they belong
+        # together: WC 11.4.1 refuses WordPress below 7.1. 7.0.9 is the last 7.0
+        # release; "latest" resolves to the newest released core.
         #
-        # Storage mode: two HPOS legs cover both corners (PHP 8.2 + WC 11.4.1 and
-        # PHP 8.4 + WC 10.8.0) without doubling the whole matrix. Every leg passes
+        # Storage mode: two HPOS legs cover the all-minimum and the all-current
+        # corner without doubling the whole matrix. Every leg passes
         # MHMORDERFINDER_HPOS explicitly ('0' or '1') so StorageModeTest asserts
         # the requested mode on every job instead of skipping on legacy.
         #
@@ -166,17 +168,17 @@ jobs:
         # during the Phase 0A performance work is not. Full engine comparison
         # belongs to Task 10, where the query strategy is actually decided.
         include:
-          - { php: '8.2', woocommerce: '10.8.0', db_image: 'mariadb:10.11', db_ping: 'mariadb-admin' }
-          - { php: '8.2', woocommerce: '11.4.1', db_image: 'mariadb:10.11', db_ping: 'mariadb-admin' }
-          - { php: '8.3', woocommerce: '10.8.0', db_image: 'mariadb:10.11', db_ping: 'mariadb-admin' }
-          - { php: '8.3', woocommerce: '11.4.1', db_image: 'mariadb:10.11', db_ping: 'mariadb-admin' }
-          - { php: '8.4', woocommerce: '10.8.0', db_image: 'mariadb:10.11', db_ping: 'mariadb-admin' }
-          - { php: '8.4', woocommerce: '11.4.1', db_image: 'mariadb:10.11', db_ping: 'mariadb-admin' }
-          # HPOS legs: both PHP/WC corners (Phase 1B Task 1).
-          - { php: '8.2', woocommerce: '11.4.1', db_image: 'mariadb:10.11', db_ping: 'mariadb-admin', hpos: '1' }
-          - { php: '8.4', woocommerce: '10.8.0', db_image: 'mariadb:10.11', db_ping: 'mariadb-admin', hpos: '1' }
+          - { php: '8.3', wp: '7.0.9',  woocommerce: '11.1.0', db_image: 'mariadb:10.11', db_ping: 'mariadb-admin' }
+          - { php: '8.3', wp: 'latest', woocommerce: '11.4.1', db_image: 'mariadb:10.11', db_ping: 'mariadb-admin' }
+          - { php: '8.4', wp: 'latest', woocommerce: '11.1.0', db_image: 'mariadb:10.11', db_ping: 'mariadb-admin' }
+          - { php: '8.4', wp: 'latest', woocommerce: '11.4.1', db_image: 'mariadb:10.11', db_ping: 'mariadb-admin' }
+          - { php: '8.5', wp: 'latest', woocommerce: '11.1.0', db_image: 'mariadb:10.11', db_ping: 'mariadb-admin' }
+          - { php: '8.5', wp: 'latest', woocommerce: '11.4.1', db_image: 'mariadb:10.11', db_ping: 'mariadb-admin' }
+          # HPOS legs: the all-minimum and the all-current corner.
+          - { php: '8.3', wp: '7.0.9',  woocommerce: '11.1.0', db_image: 'mariadb:10.11', db_ping: 'mariadb-admin', hpos: '1' }
+          - { php: '8.5', wp: 'latest', woocommerce: '11.4.1', db_image: 'mariadb:10.11', db_ping: 'mariadb-admin', hpos: '1' }
           # MySQL 8.0 reached end of life on 2026-04-30; 8.4 is the LTS most hosts run; 9.7 LTS shipped 2026-04-21.
-          - { php: '8.2', woocommerce: '11.4.1', db_image: 'mysql:8.4',     db_ping: 'mysqladmin' }
+          - { php: '8.3', wp: 'latest', woocommerce: '11.4.1', db_image: 'mysql:8.4',     db_ping: 'mysqladmin' }
           # The ubuntu-26.04 row was removed 2026-11-10: ubuntu-latest now resolves
           # to 26.04 (measured: "Image: ubuntu-26.04", 26.04.1), so it duplicated
           # the first entry, as its own comment anticipated.
@@ -217,7 +219,7 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y subversion
 
       - name: Install the WordPress test suite
-        run: bash bin/install-wp-tests.sh wordpress_test root root 127.0.0.1:3306 latest
+        run: bash bin/install-wp-tests.sh wordpress_test root root 127.0.0.1:3306 ${{ matrix.wp }}
 
       # The step above can print errors and still exit 0. Assert the artefact it
       # was supposed to produce actually exists, rather than trusting its code.
@@ -227,10 +229,24 @@ jobs:
           test -f /tmp/wordpress-tests-lib/includes/bootstrap.php
           echo "Test library present at /tmp/wordpress-tests-lib."
 
+      # Same reason as the WooCommerce check below: a leg that silently got
+      # another core would stay green while the WP 7.0 claim went untested.
+      # For "latest" the installer leaves the API answer in /tmp/wp-latest.json.
+      - name: Verify the WordPress version that landed
+        run: |
+          want="${{ matrix.wp }}"
+          if [ "$want" = "latest" ]; then
+            want=$(grep -o '"version":"[^"]*' /tmp/wp-latest.json | head -n 1 | sed 's/"version":"//')
+          fi
+          got=$(sed -n "s/^\$wp_version[[:space:]]*=[[:space:]]*'\([^']*\)'.*/\1/p" /tmp/wordpress/wp-includes/version.php)
+          echo "requested=${{ matrix.wp }} want=$want got=$got"
+          test -n "$got"
+          test "$got" = "$want"
+
       # WooCommerce versions are pinned, never "latest". A moving dependency turns
       # an unrelated red run into an archaeology exercise.
       #
-      # 10.8.0 is the declared minimum (plugin header: WC requires at least 10.8).
+      # 11.1.0 is the declared minimum (plugin header: WC requires at least 11.1).
       # It is in the matrix because a backwards-compatibility claim that is only
       # written down and never executed is not a claim.
       - name: Install WooCommerce ${{ matrix.woocommerce }} next to the plugin
@@ -272,7 +288,7 @@ jobs:
           esac
 
       - name: Announce what this gate checks
-        run: echo "Gate:phpunit - contracts on PHP ${{ matrix.php }} + WooCommerce ${{ matrix.woocommerce }} + ${{ matrix.db_image }} (${{ matrix.hpos == '1' && 'HPOS' || 'legacy' }})."
+        run: echo "Gate:phpunit - contracts on PHP ${{ matrix.php }} + WordPress ${{ matrix.wp }} + WooCommerce ${{ matrix.woocommerce }} + ${{ matrix.db_image }} (${{ matrix.hpos == '1' && 'HPOS' || 'legacy' }})."
 
       - name: Run the suite
         working-directory: /tmp/wordpress/wp-content/plugins/mhm-order-finder

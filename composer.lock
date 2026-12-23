@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "75bf56a65733f02df316709720ac2949",
+    "content-hash": "f7a1d0fde8f5e2cbfced4e2f48586736",
     "packages": [
         {
             "name": "mhm/ui-core",
@@ -2799,8 +2799,8 @@
     "prefer-stable": false,
     "prefer-lowest": false,
     "platform": {
-        "php": ">=8.2"
+        "php": ">=8.3"
     },
     "platform-dev": {},
-    "plugin-api-version": "2.9.0"
+    "plugin-api-version": "2.11.0"
 }
