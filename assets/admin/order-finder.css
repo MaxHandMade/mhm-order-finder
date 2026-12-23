@@ -36,7 +36,10 @@
 	font-size: 12px;
 }
 
+/* The table measures its own box, not the window: the admin menu, zoom and the
+   page width all change how much room it gets. */
 .mhmof-table-wrap {
+	container-type: inline-size;
 	overflow-x: auto;
 }
 
@@ -48,9 +51,33 @@
 .mhmof-table th,
 .mhmof-table td {
 	padding: 10px 12px;
-	text-align: left;
+	text-align: start;
 	vertical-align: top;
 	border-bottom: 1px solid #e2e4e7;
+}
+
+/* A long company name or email address breaks instead of pushing the buttons
+   out of view. */
+.mhmof-table td {
+	overflow-wrap: anywhere;
+}
+
+.mhmof-table .mhmof-table__total {
+	white-space: nowrap;
+}
+
+/* Names and email addresses get the room the other columns can spare. */
+.mhmof-table th:nth-child(2),
+.mhmof-table th:nth-child(3) {
+	width: 20%;
+}
+
+/* WooCommerce's own statuses stay on one line; a longer custom one wraps. */
+.mhmof-table .mhmui-status {
+	box-sizing: border-box;
+	width: max-content;
+	max-width: 140px;
+	border-radius: 12px;
 }
 
 .mhmof-table td:first-child small {
@@ -82,6 +109,7 @@
 	background: #f0f6fc;
 	border: 1px solid #c5d9ed;
 	color: #1d2327;
+	white-space: nowrap;
 }
 
 .mhmof-match-chip--exact {
@@ -93,6 +121,14 @@
 	display: flex;
 	flex-wrap: wrap;
 	gap: 6px;
+	min-width: 135px;
+	overflow-wrap: normal;
+}
+
+.mhmof-row-actions .button-link {
+	height: auto;
+	white-space: normal;
+	text-align: start;
 }
 
 .mhmof-pagination {
@@ -130,10 +166,18 @@
 	width: 72%;
 }
 
-/* Narrow admin: one card per order instead of a table that scrolls sideways. */
 @media screen and (max-width: 782px) {
 	.mhmof-search-form .button {
 		min-height: 40px;
+	}
+}
+
+/* Too narrow for seven columns: one card per order instead of a table that
+   scrolls sideways. */
+@container (max-width: 980px) {
+	.mhmof-match-chip {
+		flex-wrap: wrap;
+		border-radius: 12px;
 	}
 
 	.mhmof-table,
@@ -161,7 +205,6 @@
 	.mhmof-table td {
 		padding: 6px 0;
 		border-bottom: 0;
-		overflow-wrap: anywhere;
 	}
 
 	.mhmof-table td:empty {
@@ -170,7 +213,7 @@
 
 	.mhmof-table td[data-label] {
 		display: grid;
-		grid-template-columns: minmax(96px, 34%) 1fr;
+		grid-template-columns: minmax(96px, 34%) minmax(0, 1fr);
 		column-gap: 12px;
 	}
 
@@ -184,6 +227,7 @@
 	.mhmof-table td[data-label] > * {
 		grid-column: 2;
 		justify-self: start;
+		max-width: 100%;
 	}
 }
 
@@ -282,14 +326,28 @@
 	display: flex;
 	align-items: center;
 	gap: 8px;
-	text-align: right;
-	word-break: break-word;
+	text-align: end;
+	overflow-wrap: anywhere;
+}
+
+/* A value with a copy button. When both do not fit beside the label, the pair
+   moves under it, and then the button under the value, so that a number breaks
+   only when it is wider than the drawer. */
+.mhmof-dl__row--copy,
+.mhmof-dl__row--copy dd {
+	flex-wrap: wrap;
+	justify-content: flex-end;
+}
+
+.mhmof-dl__row--copy dt {
+	margin-inline-end: auto;
 }
 
 .mhmof-drawer__footer {
 	padding: 12px 20px;
 	border-top: 1px solid #dcdcde;
 	display: flex;
+	flex-wrap: wrap;
 	justify-content: space-between;
 	align-items: center;
 	gap: 8px;

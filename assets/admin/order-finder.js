@@ -193,6 +193,24 @@ function fetchOrderDetail(orderId, {
     signal
   });
 }
+;// ./src-react/formatCount.js
+/**
+ * Group a count the way the admin language does it (1,284 or 1.284).
+ *
+ * WordPress puts its locale into <html lang>, and a few of them are not valid
+ * language tags ("pt-PT-ao90"). Intl throws on those, and a throw while
+ * rendering takes the whole screen down.
+ *
+ * @param {number} count
+ * @return {string} Formatted count.
+ */
+function formatCount(count) {
+  try {
+    return new Intl.NumberFormat(document.documentElement.lang || undefined).format(count);
+  } catch (_err) {
+    return new Intl.NumberFormat().format(count);
+  }
+}
 ;// ./vendor/mhm/ui-core/src-react/components/StatusBadge.jsx
 
 /**
@@ -250,7 +268,7 @@ function statusToTone(status) {
 function fieldLabel(fieldKey) {
   switch (fieldKey) {
     case 'order_number':
-      return (0,external_wp_i18n_namespaceObject.__)('Order #', 'mhm-order-finder');
+      return (0,external_wp_i18n_namespaceObject.__)('Order number', 'mhm-order-finder');
     case 'tracking':
       return (0,external_wp_i18n_namespaceObject.__)('Tracking', 'mhm-order-finder');
     case 'phone':
@@ -274,6 +292,7 @@ function fieldLabel(fieldKey) {
 
 
 
+
 const FOCUSABLE = 'a[href], button:not([disabled])';
 
 /**
@@ -290,19 +309,6 @@ async function writeClipboard(value) {
     // Refused by the user or the browser, or the page is not served over HTTPS.
     return false;
   }
-}
-
-/**
- * Format an allowlisted structured address object into a readable line.
- *
- * @param {Object|null} addr
- * @return {string} Formatted address or empty string.
- */
-function formatAddress(addr) {
-  if (!addr) {
-    return '';
-  }
-  return [addr.address_1, addr.address_2, addr.city, addr.state, addr.postcode, addr.country].filter(Boolean).join(', ');
 }
 
 /**
@@ -390,8 +396,8 @@ function OrderDetailDrawer({
       document.removeEventListener('keydown', onKeyDown);
     };
   }, [onClose]);
-  const billingLine = formatAddress(detail ? detail.billing_address : null);
-  const shippingLine = formatAddress(detail ? detail.shipping_address : null);
+  const billingLine = detail ? detail.billing_address_display : '';
+  const shippingLine = detail ? detail.shipping_address_display : '';
   return /*#__PURE__*/(0,external_ReactJSXRuntime_namespaceObject.jsx)("div", {
     className: "mhmof-drawer-backdrop",
     onClick: event => {
@@ -464,7 +470,7 @@ function OrderDetailDrawer({
                 children: [/*#__PURE__*/(0,external_ReactJSXRuntime_namespaceObject.jsx)("dt", {
                   children: (0,external_wp_i18n_namespaceObject.__)('Items', 'mhm-order-finder')
                 }), /*#__PURE__*/(0,external_ReactJSXRuntime_namespaceObject.jsx)("dd", {
-                  children: detail.items_count
+                  children: formatCount(detail.items_count)
                 })]
               }), detail.payment_method_title && /*#__PURE__*/(0,external_ReactJSXRuntime_namespaceObject.jsxs)("div", {
                 className: "mhmof-dl__row",
@@ -496,11 +502,12 @@ function OrderDetailDrawer({
                   children: detail.company
                 })]
               }), detail.phone && /*#__PURE__*/(0,external_ReactJSXRuntime_namespaceObject.jsxs)("div", {
-                className: "mhmof-dl__row",
+                className: "mhmof-dl__row mhmof-dl__row--copy",
                 children: [/*#__PURE__*/(0,external_ReactJSXRuntime_namespaceObject.jsx)("dt", {
                   children: (0,external_wp_i18n_namespaceObject.__)('Phone', 'mhm-order-finder')
                 }), /*#__PURE__*/(0,external_ReactJSXRuntime_namespaceObject.jsxs)("dd", {
                   children: [/*#__PURE__*/(0,external_ReactJSXRuntime_namespaceObject.jsx)("span", {
+                    dir: "ltr",
                     children: detail.phone
                   }), /*#__PURE__*/(0,external_ReactJSXRuntime_namespaceObject.jsx)("button", {
                     type: "button",
@@ -510,11 +517,12 @@ function OrderDetailDrawer({
                   })]
                 })]
               }), detail.email && /*#__PURE__*/(0,external_ReactJSXRuntime_namespaceObject.jsxs)("div", {
-                className: "mhmof-dl__row",
+                className: "mhmof-dl__row mhmof-dl__row--copy",
                 children: [/*#__PURE__*/(0,external_ReactJSXRuntime_namespaceObject.jsx)("dt", {
                   children: (0,external_wp_i18n_namespaceObject.__)('Email', 'mhm-order-finder')
                 }), /*#__PURE__*/(0,external_ReactJSXRuntime_namespaceObject.jsxs)("dd", {
                   children: [/*#__PURE__*/(0,external_ReactJSXRuntime_namespaceObject.jsx)("span", {
+                    dir: "ltr",
                     children: detail.email
                   }), /*#__PURE__*/(0,external_ReactJSXRuntime_namespaceObject.jsx)("button", {
                     type: "button",
@@ -554,11 +562,12 @@ function OrderDetailDrawer({
             }), /*#__PURE__*/(0,external_ReactJSXRuntime_namespaceObject.jsx)("dl", {
               className: "mhmof-dl",
               children: detail.tracking.map((item, index) => /*#__PURE__*/(0,external_ReactJSXRuntime_namespaceObject.jsxs)("div", {
-                className: "mhmof-dl__row",
+                className: "mhmof-dl__row mhmof-dl__row--copy",
                 children: [/*#__PURE__*/(0,external_ReactJSXRuntime_namespaceObject.jsx)("dt", {
                   children: item.provider || (0,external_wp_i18n_namespaceObject.__)('Carrier', 'mhm-order-finder')
                 }), /*#__PURE__*/(0,external_ReactJSXRuntime_namespaceObject.jsxs)("dd", {
                   children: [/*#__PURE__*/(0,external_ReactJSXRuntime_namespaceObject.jsx)("span", {
+                    dir: "ltr",
                     children: item.number
                   }), /*#__PURE__*/(0,external_ReactJSXRuntime_namespaceObject.jsx)("button", {
                     type: "button",
@@ -592,6 +601,41 @@ function OrderDetailDrawer({
 
 
 
+
+const TRACKING_SHOWN = 2;
+
+/**
+ * Masked tracking numbers for one row: the first few, then how many are left.
+ * A number that ends like the search term comes first, so a search by tracking
+ * number shows the ending that was typed.
+ *
+ * @param {Object}   props
+ * @param {string[]} props.numbers Masked numbers, last four characters visible.
+ * @param {string}   props.term    Search term the row answers.
+ */
+function MaskedTracking({
+  numbers,
+  term
+}) {
+  const tail = term.replace(/[^a-z0-9]/gi, '').slice(-4).toUpperCase();
+  const searched = number => 4 === tail.length && number.endsWith(tail);
+  const shown = [...numbers.filter(searched), ...numbers.filter(number => !searched(number))].slice(0, TRACKING_SHOWN);
+  const left = numbers.length - shown.length;
+  return /*#__PURE__*/(0,external_ReactJSXRuntime_namespaceObject.jsxs)(external_ReactJSXRuntime_namespaceObject.Fragment, {
+    children: [shown.map((number, index) => /*#__PURE__*/(0,external_ReactJSXRuntime_namespaceObject.jsx)("div", {
+      children: /*#__PURE__*/(0,external_ReactJSXRuntime_namespaceObject.jsx)("span", {
+        dir: "ltr",
+        children: number
+      })
+    }, index)), left > 0 && /*#__PURE__*/(0,external_ReactJSXRuntime_namespaceObject.jsx)("div", {
+      children: /*#__PURE__*/(0,external_ReactJSXRuntime_namespaceObject.jsx)("small", {
+        children: (0,external_wp_i18n_namespaceObject.sprintf)(/* translators: %s: number of further tracking numbers on the order. */
+        (0,external_wp_i18n_namespaceObject._n)('+%s more', '+%s more', left, 'mhm-order-finder'), formatCount(left))
+      })
+    })]
+  });
+}
+
 /**
  * Masked search-result list table.
  *
@@ -604,14 +648,22 @@ function OrderDetailDrawer({
  *   - For `address` matches, displays ONLY the field badge ("Address") with no
  *     street or city text.
  *
+ * A match names its field only: the value stands in its own column of the same
+ * row. Values made of digits and masks are marked `dir="ltr"`, because a
+ * right-to-left screen would otherwise print "•••• 4412" as "4412 ••••".
+ *
+ * The roles are spelled out because the card layout changes the display of the
+ * table elements, and some browsers then stop exposing them as a table.
+ *
  * @param {Object}   props
  * @param {Array}    props.rows
+ * @param {string}   props.term         Search term the rows answer.
  * @param {boolean}  props.busy         Another page of the same search is loading.
  * @param {Function} props.onOpenDetail
  */
-
 function OrderResultsTable({
   rows,
+  term,
   busy,
   onOpenDetail
 }) {
@@ -620,36 +672,50 @@ function OrderResultsTable({
     "aria-busy": busy,
     children: /*#__PURE__*/(0,external_ReactJSXRuntime_namespaceObject.jsxs)("table", {
       className: "mhmof-table",
+      role: "table",
       children: [/*#__PURE__*/(0,external_ReactJSXRuntime_namespaceObject.jsx)("thead", {
+        role: "rowgroup",
         children: /*#__PURE__*/(0,external_ReactJSXRuntime_namespaceObject.jsxs)("tr", {
+          role: "row",
           children: [/*#__PURE__*/(0,external_ReactJSXRuntime_namespaceObject.jsx)("th", {
+            role: "columnheader",
             scope: "col",
             children: (0,external_wp_i18n_namespaceObject.__)('Order', 'mhm-order-finder')
           }), /*#__PURE__*/(0,external_ReactJSXRuntime_namespaceObject.jsx)("th", {
+            role: "columnheader",
             scope: "col",
             children: (0,external_wp_i18n_namespaceObject.__)('Customer & Company', 'mhm-order-finder')
           }), /*#__PURE__*/(0,external_ReactJSXRuntime_namespaceObject.jsx)("th", {
+            role: "columnheader",
             scope: "col",
             children: (0,external_wp_i18n_namespaceObject.__)('Masked Contact', 'mhm-order-finder')
           }), /*#__PURE__*/(0,external_ReactJSXRuntime_namespaceObject.jsx)("th", {
+            role: "columnheader",
             scope: "col",
             children: (0,external_wp_i18n_namespaceObject.__)('Status', 'mhm-order-finder')
           }), /*#__PURE__*/(0,external_ReactJSXRuntime_namespaceObject.jsx)("th", {
+            role: "columnheader",
             scope: "col",
             children: (0,external_wp_i18n_namespaceObject.__)('Total', 'mhm-order-finder')
           }), /*#__PURE__*/(0,external_ReactJSXRuntime_namespaceObject.jsx)("th", {
+            role: "columnheader",
             scope: "col",
             children: (0,external_wp_i18n_namespaceObject.__)('Matched By', 'mhm-order-finder')
           }), /*#__PURE__*/(0,external_ReactJSXRuntime_namespaceObject.jsx)("th", {
+            role: "columnheader",
             scope: "col",
             children: (0,external_wp_i18n_namespaceObject.__)('Actions', 'mhm-order-finder')
           })]
         })
       }), /*#__PURE__*/(0,external_ReactJSXRuntime_namespaceObject.jsx)("tbody", {
+        role: "rowgroup",
         children: rows.map(row => /*#__PURE__*/(0,external_ReactJSXRuntime_namespaceObject.jsxs)("tr", {
+          role: "row",
           children: [/*#__PURE__*/(0,external_ReactJSXRuntime_namespaceObject.jsxs)("td", {
+            role: "cell",
             "data-label": (0,external_wp_i18n_namespaceObject.__)('Order', 'mhm-order-finder'),
             children: [/*#__PURE__*/(0,external_ReactJSXRuntime_namespaceObject.jsxs)("strong", {
+              dir: "ltr",
               children: ["#", row.order_number]
             }), row.date_created_display && /*#__PURE__*/(0,external_ReactJSXRuntime_namespaceObject.jsx)("div", {
               children: /*#__PURE__*/(0,external_ReactJSXRuntime_namespaceObject.jsx)("small", {
@@ -657,6 +723,7 @@ function OrderResultsTable({
               })
             })]
           }), /*#__PURE__*/(0,external_ReactJSXRuntime_namespaceObject.jsxs)("td", {
+            role: "cell",
             "data-label": (0,external_wp_i18n_namespaceObject.__)('Customer & Company', 'mhm-order-finder'),
             children: [/*#__PURE__*/(0,external_ReactJSXRuntime_namespaceObject.jsx)("div", {
               children: row.customer_name || '—'
@@ -666,37 +733,50 @@ function OrderResultsTable({
               })
             })]
           }), /*#__PURE__*/(0,external_ReactJSXRuntime_namespaceObject.jsxs)("td", {
+            role: "cell",
             "data-label": (0,external_wp_i18n_namespaceObject.__)('Masked Contact', 'mhm-order-finder'),
             children: [row.masked_phone && /*#__PURE__*/(0,external_ReactJSXRuntime_namespaceObject.jsx)("div", {
-              children: row.masked_phone
+              children: /*#__PURE__*/(0,external_ReactJSXRuntime_namespaceObject.jsx)("span", {
+                dir: "ltr",
+                children: row.masked_phone
+              })
             }), row.masked_email && /*#__PURE__*/(0,external_ReactJSXRuntime_namespaceObject.jsx)("div", {
-              children: row.masked_email
-            }), Array.isArray(row.masked_tracking) && row.masked_tracking.length > 0 && /*#__PURE__*/(0,external_ReactJSXRuntime_namespaceObject.jsx)("div", {
-              children: row.masked_tracking.join(', ')
+              children: /*#__PURE__*/(0,external_ReactJSXRuntime_namespaceObject.jsx)("span", {
+                dir: "ltr",
+                children: row.masked_email
+              })
+            }), /*#__PURE__*/(0,external_ReactJSXRuntime_namespaceObject.jsx)(MaskedTracking, {
+              numbers: row.masked_tracking || [],
+              term: term
             })]
           }), /*#__PURE__*/(0,external_ReactJSXRuntime_namespaceObject.jsx)("td", {
+            role: "cell",
             "data-label": (0,external_wp_i18n_namespaceObject.__)('Status', 'mhm-order-finder'),
             children: /*#__PURE__*/(0,external_ReactJSXRuntime_namespaceObject.jsx)(StatusBadge, {
               tone: statusToTone(row.status),
               children: row.status_label || row.status
             })
           }), /*#__PURE__*/(0,external_ReactJSXRuntime_namespaceObject.jsx)("td", {
+            role: "cell",
+            className: "mhmof-table__total",
             "data-label": (0,external_wp_i18n_namespaceObject.__)('Total', 'mhm-order-finder'),
             children: row.total_display
           }), /*#__PURE__*/(0,external_ReactJSXRuntime_namespaceObject.jsx)("td", {
+            role: "cell",
             "data-label": (0,external_wp_i18n_namespaceObject.__)('Matched By', 'mhm-order-finder'),
             children: /*#__PURE__*/(0,external_ReactJSXRuntime_namespaceObject.jsx)("ul", {
               className: "mhmof-matches",
               children: (row.match_summary || []).map(item => /*#__PURE__*/(0,external_ReactJSXRuntime_namespaceObject.jsxs)("li", {
                 className: item.exact ? 'mhmof-match-chip mhmof-match-chip--exact' : 'mhmof-match-chip',
-                children: [/*#__PURE__*/(0,external_ReactJSXRuntime_namespaceObject.jsxs)("span", {
-                  children: [fieldLabel(item.field), item.display && `: ${item.display}`]
+                children: [/*#__PURE__*/(0,external_ReactJSXRuntime_namespaceObject.jsx)("span", {
+                  children: fieldLabel(item.field)
                 }), item.exact && /*#__PURE__*/(0,external_ReactJSXRuntime_namespaceObject.jsxs)("span", {
                   children: ["\xB7 ", (0,external_wp_i18n_namespaceObject.__)('exact', 'mhm-order-finder')]
                 })]
               }, item.field))
             })
           }), /*#__PURE__*/(0,external_ReactJSXRuntime_namespaceObject.jsx)("td", {
+            role: "cell",
             children: /*#__PURE__*/(0,external_ReactJSXRuntime_namespaceObject.jsxs)("div", {
               className: "mhmof-row-actions",
               children: [/*#__PURE__*/(0,external_ReactJSXRuntime_namespaceObject.jsx)("button", {
@@ -719,6 +799,7 @@ function OrderResultsTable({
   });
 }
 ;// ./src-react/OrderFinderApp.jsx
+
 
 
 
@@ -961,8 +1042,8 @@ function OrderFinderApp({
       children: announcement
     }), backfillPending > 0 && /*#__PURE__*/(0,external_ReactJSXRuntime_namespaceObject.jsx)(InlineNotice, {
       tone: "info",
-      children: (0,external_wp_i18n_namespaceObject.sprintf)(/* translators: %d: number of historical orders remaining in background backfill. */
-      (0,external_wp_i18n_namespaceObject._n)('Background indexing is still running for %d historical order. Results may be incomplete until indexing finishes.', 'Background indexing is still running for %d historical orders. Results may be incomplete until indexing finishes.', backfillPending, 'mhm-order-finder'), backfillPending)
+      children: (0,external_wp_i18n_namespaceObject.sprintf)(/* translators: %s: number of historical orders remaining in background backfill. */
+      (0,external_wp_i18n_namespaceObject._n)('Background indexing is still running for %s historical order. Results may be incomplete until indexing finishes.', 'Background indexing is still running for %s historical orders. Results may be incomplete until indexing finishes.', backfillPending, 'mhm-order-finder'), formatCount(backfillPending))
     }), /*#__PURE__*/(0,external_ReactJSXRuntime_namespaceObject.jsxs)(Widget, {
       title: (0,external_wp_i18n_namespaceObject.__)('Search Orders', 'mhm-order-finder'),
       icon: "search",
@@ -1022,6 +1103,7 @@ function OrderFinderApp({
         children: describeEmptyPage(shown)
       }), shown && shown.rows.length > 0 && /*#__PURE__*/(0,external_ReactJSXRuntime_namespaceObject.jsx)(OrderResultsTable, {
         rows: shown.rows,
+        term: shown.term,
         busy: loading,
         onOpenDetail: handleOpenDetail
       }), hasPages && /*#__PURE__*/(0,external_ReactJSXRuntime_namespaceObject.jsxs)("nav", {

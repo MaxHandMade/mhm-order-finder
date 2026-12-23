@@ -241,14 +241,14 @@ final class Backfill {
 		}
 
 		$message = sprintf(
-			/* translators: %d: number of pre-existing WooCommerce orders remaining to be indexed. */
+			/* translators: %s: number of pre-existing WooCommerce orders remaining to be indexed. */
 			_n(
-				'MHM Order Finder is indexing %d pre-existing order in the background so phone, name, company, address, and tracking searches cover your store history.',
-				'MHM Order Finder is indexing %d pre-existing orders in the background so phone, name, company, address, and tracking searches cover your store history.',
+				'MHM Order Finder is indexing %s pre-existing order in the background so phone, name, company, address, and tracking searches cover your store history.',
+				'MHM Order Finder is indexing %s pre-existing orders in the background so phone, name, company, address, and tracking searches cover your store history.',
 				$pending,
 				'mhm-order-finder'
 			),
-			$pending
+			number_format_i18n( $pending )
 		);
 
 		printf(

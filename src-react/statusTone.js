@@ -33,7 +33,7 @@ export function statusToTone( status ) {
 export function fieldLabel( fieldKey ) {
 	switch ( fieldKey ) {
 		case 'order_number':
-			return __( 'Order #', 'mhm-order-finder' );
+			return __( 'Order number', 'mhm-order-finder' );
 		case 'tracking':
 			return __( 'Tracking', 'mhm-order-finder' );
 		case 'phone':
