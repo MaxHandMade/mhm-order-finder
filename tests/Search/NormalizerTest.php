@@ -172,6 +172,37 @@ final class NormalizerTest extends TestCase {
 		self::assertSame( '', Normalizer::phone( '---', '+90' ) );
 	}
 
+	/**
+	 * The spellings one search may query: the canonical form first, then the
+	 * same subscriber written with or without the trunk zero or the code.
+	 *
+	 * Turns red if: a rule is dropped, repeats a value, or invents a spelling
+	 * for a number of another country.
+	 */
+	public function test_phone_variants_are_bounded_and_start_with_the_canonical_form(): void {
+		$expected = array(
+			array( '0532 123 45 67', '+90', array( '+905321234567', '+9005321234567' ) ),
+			array( '+90 0532 123 45 67', '+90', array( '+9005321234567', '+905321234567' ) ),
+			array( '9123456789', '+91', array( '+9123456789', '+91023456789', '+919123456789' ) ),
+			array( '+91 91234 56789', '+91', array( '+919123456789', '+9109123456789', '+9123456789' ) ),
+			array( '+49 30 123456', '+90', array( '+4930123456' ) ),
+			array( '0532 123 45 67', '', array( '+05321234567' ) ),
+			array( '---', '+90', array() ),
+		);
+
+		foreach ( $expected as list( $raw, $code, $variants ) ) {
+			self::assertSame( $variants, Normalizer::phone_variants( $raw, $code ), "{$raw} [{$code}]" );
+		}
+
+		foreach ( array( '9191919191919191', '91091919191919', '+91 0 91 91919191' ) as $raw ) {
+			$variants = Normalizer::phone_variants( $raw, '+91' );
+
+			self::assertLessThanOrEqual( 4, count( $variants ) );
+			self::assertSame( Normalizer::phone( $raw, '+91' ), $variants[0] );
+			self::assertSame( array_values( array_unique( $variants ) ), $variants );
+		}
+	}
+
 	public function test_different_phone_numbers_stay_apart(): void {
 		self::assertNotSame( Normalizer::phone( '0532 123 45 67', '+90' ), Normalizer::phone( '0532 123 45 68', '+90' ) );
 	}

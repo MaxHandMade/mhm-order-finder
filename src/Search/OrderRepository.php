@@ -47,11 +47,12 @@ final class OrderRepository {
 	 * @param string $value   Normalized comparison value.
 	 * @param bool   $partial True for contains (LIKE), false for exact (=).
 	 * @param int    $limit   Maximum number of candidates to return.
+	 * @param list<string> $equivalents Other stored forms of the same value; exact shadow-meta fields only.
 	 * @return list<Candidate>
 	 *
 	 * @throws InvalidArgumentException When $field is not in the allowlist.
 	 */
-	public function find( string $field, string $value, bool $partial, int $limit ): array {
+	public function find( string $field, string $value, bool $partial, int $limit, array $equivalents = array() ): array {
 		if ( 'order_number' !== $field && 'email' !== $field && ! isset( self::SHADOW_META_KEYS[ $field ] ) ) {
 			throw new InvalidArgumentException(
 				sprintf( 'Unknown searchable field: %s', esc_html( $field ) )
@@ -70,7 +71,7 @@ final class OrderRepository {
 			return $this->find_by_email( $value, $limit );
 		}
 
-		return $this->find_by_shadow_meta( self::SHADOW_META_KEYS[ $field ], $value, $partial, $limit );
+		return $this->find_by_shadow_meta( self::SHADOW_META_KEYS[ $field ], array_merge( array( $value ), $equivalents ), $partial, $limit );
 	}
 
 	/**
@@ -175,9 +176,10 @@ final class OrderRepository {
 	 * (meta_key, meta_value) index can narrow the rows before the binary
 	 * comparison - CONVERT() on the column alone defeats any index (B12).
 	 *
+	 * @param list<string> $values Values an exact match accepts; a partial match reads the first only.
 	 * @return list<Candidate>
 	 */
-	private function find_by_shadow_meta( string $meta_key, string $value, bool $partial, int $limit ): array {
+	private function find_by_shadow_meta( string $meta_key, array $values, bool $partial, int $limit ): array {
 		global $wpdb;
 
 		$statuses = self::searchable_statuses();
@@ -203,10 +205,12 @@ final class OrderRepository {
 
 		if ( $partial ) {
 			$match = "{$bin} LIKE CONVERT(%s USING utf8mb4) COLLATE utf8mb4_bin";
-			$args  = array( '%' . $wpdb->esc_like( $value ) . '%' );
+			$args  = array( '%' . $wpdb->esc_like( $values[0] ) . '%' );
 		} else {
-			$match = "m.meta_value = %s AND {$bin} = CONVERT(%s USING utf8mb4) COLLATE utf8mb4_bin";
-			$args  = array( $value, $value );
+			$raw    = implode( ',', array_fill( 0, count( $values ), '%s' ) );
+			$binary = implode( ',', array_fill( 0, count( $values ), 'CONVERT(%s USING utf8mb4) COLLATE utf8mb4_bin' ) );
+			$match  = "m.meta_value IN ({$raw}) AND {$bin} IN ({$binary})";
+			$args   = array_merge( $values, $values );
 		}
 
 		$sql = "SELECT DISTINCT {$id_col} AS order_id, {$date_col} AS created_gmt FROM {$sql_from} WHERE {$where} AND {$match} ORDER BY {$date_col} DESC, {$id_col} DESC LIMIT %d";

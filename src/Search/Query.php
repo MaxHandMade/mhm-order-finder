@@ -80,6 +80,21 @@ final class Query {
 		return $this->searchable;
 	}
 
+	/**
+	 * Every value one field may match: the normalized value first, then, for a
+	 * phone, the other spellings of the same number. Empty when the field did
+	 * not pass the gates.
+	 *
+	 * @return list<string>
+	 */
+	public function values( string $field ): array {
+		if ( ! isset( $this->searchable[ $field ] ) ) {
+			return array();
+		}
+
+		return 'phone' === $field ? FieldRegistry::phone_variants( $this->term ) : array( $this->searchable[ $field ] );
+	}
+
 	public function is_empty(): bool {
 		return array() === $this->searchable;
 	}
