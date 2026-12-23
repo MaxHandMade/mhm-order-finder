@@ -2,7 +2,7 @@
 Contributors: maxhandmade
 Tags: woocommerce, orders, order search, hpos, customer support
 Requires at least: 6.9
-Tested up to: 7.1
+Tested up to: 7.2
 Requires PHP: 8.2
 Stable tag: 0.0.1
 License: GPLv2 or later
@@ -36,7 +36,7 @@ It does not replace or alter the native WooCommerce Orders screen. Instead, it p
 = Requirements =
 
 * WordPress 6.9 or higher
-* WooCommerce 10.8 or higher (tested up to WooCommerce 11.0)
+* WooCommerce 10.8 or higher (tested up to WooCommerce 11.4)
 * PHP 8.2 or higher (PHP 8.3+ recommended)
 * MariaDB 10.11+ or MySQL 8.4+
 
