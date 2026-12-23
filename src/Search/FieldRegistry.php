@@ -69,6 +69,19 @@ final class FieldRegistry {
 	}
 
 	/**
+	 * Equivalent spellings of a typed number, normalize_phone()'s value first.
+	 *
+	 * @return list<string>
+	 */
+	public static function phone_variants( string $raw ): array {
+		if ( 1 !== preg_match( '/\d/', $raw ) ) {
+			return array();
+		}
+
+		return Normalizer::phone_variants( $raw, PhoneCountry::for_store() );
+	}
+
+	/**
 	 * Register an additional search field from a Seam::SLOT_SEARCH_FIELDS
 	 * callback.
 	 *

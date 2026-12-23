@@ -101,7 +101,8 @@ final class SearchService {
 					$field_name,
 					$normalized_value,
 					$field->is_partial(),
-					$this->candidate_ceiling
+					$this->candidate_ceiling,
+					array_slice( $query->values( $field_name ), 1 )
 				);
 			}
 

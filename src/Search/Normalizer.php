@@ -476,6 +476,62 @@ final class Normalizer {
 		return '+' . $code . $digits;
 	}
 
+	/**
+	 * Every stored form the typed number may have, canonical form first.
+	 *
+	 * K-001 gives a number ONE comparison form, but three spellings of the same
+	 * subscriber still end in different ones: the trunk zero kept after the
+	 * code ("+90 0532..."), a zero that is part of the number (Italian
+	 * landlines, "+39 06...") and a national number that begins with its own
+	 * country code (Indian "91234 56789"). The stored index stays as it is; the
+	 * SEARCH asks for the equivalents. At most four values.
+	 *
+	 * Only $calling_code's own numbers get equivalents. A number written for
+	 * another country, or with no known code, is searched as typed.
+	 *
+	 * @param string $raw          The number as typed.
+	 * @param string $calling_code Country calling code, e.g. "+90"; "" when unknown.
+	 * @return list<string>
+	 */
+	public static function phone_variants( string $raw, string $calling_code = '' ): array {
+		$canonical = self::phone( $raw, $calling_code );
+
+		if ( '' === $canonical ) {
+			return array();
+		}
+
+		$variants = array( $canonical );
+		$code     = (string) preg_replace( '/\D+/', '', $calling_code );
+
+		if ( '' === $code || ! str_starts_with( $canonical, '+' . $code ) ) {
+			return $variants;
+		}
+
+		$national = substr( $canonical, 1 + strlen( $code ) );
+
+		// The zero after the code: drop the one that is there, or add it.
+		$variants[] = str_starts_with( $national, '0' )
+			? '+' . $code . substr( $national, 1 )
+			: '+' . $code . '0' . $national;
+
+		// "+91 91234 56789": stored without a prefix, phone() read its first
+		// digits as the code. The same 8-digit floor as there.
+		if ( str_starts_with( $national, $code ) && strlen( $national ) - strlen( $code ) >= 8 ) {
+			$variants[] = '+' . $national;
+		}
+
+		// "9123456789" typed bare: phone() took "91" for the code; the whole
+		// term may be the national number.
+		$digits   = (string) preg_replace( '/\D+/u', '', $raw );
+		$prefixed = str_starts_with( ltrim( $raw ), '+' ) || str_starts_with( $digits, '00' );
+
+		if ( ! $prefixed && '+' . $digits === $canonical ) {
+			$variants[] = '+' . $code . $digits;
+		}
+
+		return array_values( array_unique( $variants ) );
+	}
+
 	public static function email( string $raw ): string {
 		return strtolower( trim( $raw ) );
 	}

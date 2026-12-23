@@ -231,4 +231,56 @@ final class SearchServiceTest extends WP_UnitTestCase {
 		self::assertNotContains( $denied_id, $seen );
 		self::assertSame( array( $ids[4], $ids[2], $ids[1], $ids[0] ), $seen );
 	}
+
+	/**
+	 * One subscriber, two ways of writing the number (Phase 2, G2). Measured
+	 * 2026-12-24: none of these pairs found each other.
+	 *
+	 * Turns red if: only the canonical spelling of the term is queried.
+	 *
+	 * @dataProvider equivalent_phone_spellings
+	 */
+	public function test_equivalent_phone_spellings_find_the_same_order( string $country, string $stored, string $typed ): void {
+		update_option( 'woocommerce_default_country', $country );
+
+		$order = new WC_Order();
+		$order->set_billing_country( $country );
+		$order->set_billing_phone( $stored );
+		$order->save();
+
+		$rows = ( new SearchService() )->search( $typed )['rows'];
+
+		self::assertSame(
+			array( $order->get_id() ),
+			array_map( static fn( MatchedOrder $r ): int => $r->order_id(), $rows ),
+			"Stored '{$stored}', typed '{$typed}'."
+		);
+	}
+
+	/**
+	 * @return array<string, array{0: string, 1: string, 2: string}>
+	 */
+	public static function equivalent_phone_spellings(): array {
+		return array(
+			'TR, trunk zero kept after the code (typed)'  => array( 'TR', '0532 123 45 67', '+90 0532 123 45 67' ),
+			'TR, trunk zero kept after the code (stored)' => array( 'TR', '+90 0532 123 45 67', '0532 123 45 67' ),
+			'IN, subscriber starts with the code (stored)' => array( 'IN', '9123456789', '+91 91234 56789' ),
+			'IN, subscriber starts with the code (typed)' => array( 'IN', '+91 91234 56789', '9123456789' ),
+			'IT, zero is part of the number (typed)'      => array( 'IT', '06 1234 5678', '+39 06 1234 5678' ),
+			'IT, zero is part of the number (stored)'     => array( 'IT', '+39 06 1234 5678', '06 1234 5678' ),
+		);
+	}
+
+	/**
+	 * Tolerance for spelling must not become tolerance for the number.
+	 */
+	public function test_a_different_subscriber_is_not_matched(): void {
+		$order = new WC_Order();
+		$order->set_billing_phone( '0532 123 45 67' );
+		$order->save();
+
+		foreach ( array( '0532 123 45 68', '+90 0532 123 45 68', '532 123 45', '+44 532 123 45 67' ) as $typed ) {
+			self::assertSame( array(), ( new SearchService() )->search( $typed )['rows'], $typed );
+		}
+	}
 }
