@@ -1,4 +1,4 @@
-# MHM Order Finder for WooCommerce
+# MHM Order Finder – Admin Order Search for WooCommerce
 
 Find a WooCommerce order without its order number - by phone, email, name,
 company, address or tracking number.

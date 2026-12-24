@@ -2,7 +2,7 @@
     "name": "mhm-order-finder-admin",
     "version": "0.0.1",
     "private": true,
-    "description": "React admin interface for MHM Order Finder for WooCommerce.",
+    "description": "React admin interface for MHM Order Finder.",
     "license": "GPL-2.0-or-later",
     "scripts": {
         "build": "wp-scripts build --config webpack.config.js && php bin/format-asset-php.php",

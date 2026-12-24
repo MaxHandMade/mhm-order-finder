@@ -1,4 +1,4 @@
-=== MHM Order Finder for WooCommerce ===
+=== MHM Order Finder – Admin Order Search for WooCommerce ===
 Contributors: maxhandmade
 Tags: woocommerce, orders, order search, hpos, customer support
 Requires at least: 7.0
@@ -12,7 +12,7 @@ Find a WooCommerce order without its order number — consistent search across H
 
 == Description ==
 
-**MHM Order Finder for WooCommerce** helps store administrators, support teams, and fulfillment staff locate WooCommerce orders quickly when a customer does not have their order number.
+**MHM Order Finder** helps store administrators, support teams, and fulfillment staff locate WooCommerce orders quickly when a customer does not have their order number.
 
 It does not replace or alter the native WooCommerce Orders screen. Instead, it provides a focused search workflow with consistent behavior across both WooCommerce High-Performance Order Storage (HPOS) and legacy post-based order storage.
 
@@ -44,7 +44,7 @@ It does not replace or alter the native WooCommerce Orders screen. Instead, it p
 
 1. Ensure WooCommerce 11.1 or higher is installed and active.
 2. Upload the `mhm-order-finder` directory to `/wp-content/plugins/`, or install the plugin through the WordPress Plugins screen.
-3. Activate **MHM Order Finder for WooCommerce** through the Plugins screen in WordPress.
+3. Activate **MHM Order Finder** through the Plugins screen in WordPress.
 
 == Frequently Asked Questions ==
 

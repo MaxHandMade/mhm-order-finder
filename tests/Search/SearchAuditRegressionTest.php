@@ -317,6 +317,6 @@ final class SearchAuditRegressionTest extends WP_UnitTestCase {
 		$notice = (string) ob_get_clean();
 		( new ReflectionProperty( Backfill::class, 'request_count' ) )->setValue( null, null );
 
-		self::assertStringContainsString( ' 128,400 pre-existing orders ', $notice );
+		self::assertStringContainsString( ' 128,400 existing orders ', $notice );
 	}
 }

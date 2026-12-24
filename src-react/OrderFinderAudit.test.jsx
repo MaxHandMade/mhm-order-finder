@@ -331,7 +331,7 @@ describe( 'messages', () => {
 
 		expect( screen.queryByText( 'No matching orders found.' ) ).toBeNull();
 		expect( screen.getAllByText( /at least 3 characters/ ).length ).toBeGreaterThan( 0 );
-		expect( screen.getByText( /500 historical orders/ ) ).toBeInTheDocument();
+		expect( screen.getByText( /500 existing orders/ ) ).toBeInTheDocument();
 	} );
 
 	test( 'the 1,000 ceiling is announced from the first page on', async () => {
@@ -347,7 +347,7 @@ describe( 'messages', () => {
 	test( 'one order is counted in the singular', async () => {
 		apiFetch.mockResolvedValue( page( [ row( 1 ) ] ) );
 		const { container } = render( <OrderFinderApp config={ { backfillPending: 1 } } /> );
-		expect( screen.getByText( /1 historical order\./ ) ).toBeInTheDocument();
+		expect( screen.getByText( /1 existing order\./ ) ).toBeInTheDocument();
 		await search( 'ayse' );
 		expect( container.querySelector( '[aria-live="polite"]' ) ).toHaveTextContent(
 			'Showing 1 matching order.'

@@ -44,14 +44,14 @@ function describeResults( results ) {
 		0 === rows.length
 			? describeEmptyPage( results )
 			: sprintf(
-					/* translators: %d: number of matching orders shown on this page. */
+					/* translators: %s: number of matching orders shown on this page. */
 					_n(
-						'Showing %d matching order.',
-						'Showing %d matching orders.',
+						'Showing %s matching order.',
+						'Showing %s matching orders.',
 						rows.length,
 						'mhm-order-finder'
 					),
-					rows.length
+					formatCount( rows.length )
 			  );
 
 	return ceilingReached
@@ -290,10 +290,10 @@ export default function OrderFinderApp( { config = {} } ) {
 			{ backfillPending > 0 && (
 				<InlineNotice tone="info">
 					{ sprintf(
-						/* translators: %s: number of historical orders remaining in background backfill. */
+						/* translators: %s: number of existing orders remaining in background backfill. */
 						_n(
-							'Background indexing is still running for %s historical order. Results may be incomplete until indexing finishes.',
-							'Background indexing is still running for %s historical orders. Results may be incomplete until indexing finishes.',
+							'Background indexing is still running for %s existing order. Results may be incomplete until indexing finishes.',
+							'Background indexing is still running for %s existing orders. Results may be incomplete until indexing finishes.',
 							backfillPending,
 							'mhm-order-finder'
 						),
@@ -320,7 +320,7 @@ export default function OrderFinderApp( { config = {} } ) {
 							autoComplete="off"
 							spellCheck={ false }
 							placeholder={ __(
-								'Phone, email, tracking #, name, company, address, or order #…',
+								'Phone, email, name, company, address, tracking number, or order number…',
 								'mhm-order-finder'
 							) }
 							onChange={ ( event ) => setInput( event.target.value ) }

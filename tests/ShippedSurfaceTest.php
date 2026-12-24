@@ -451,9 +451,12 @@ final class ShippedSurfaceTest extends WP_UnitTestCase {
 		 *
 		 * 96 -> 97 on 2026-12-24: src/Admin/PrivacyPolicy.php (suggested text for
 		 * the site's privacy policy).
+		 *
+		 * 97 -> 102 on 2026-12-24: languages/ - the template and the Turkish
+		 * catalog (.po, .mo, .l10n.php, .json).
 		 */
 		self::assertCount(
-			97,
+			102,
 			self::$entries,
 			"The shipped surface changed. Run: php bin/build-release.php --list-shipped\n"
 			. "Decide whether each new entry belongs in a release before updating this count."

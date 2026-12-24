@@ -143,7 +143,7 @@ describe( 'numbers', () => {
 	test( 'counts are grouped the way the admin language does it', async () => {
 		document.documentElement.lang = 'de-DE';
 		await search( 'jane', {}, { backfillPending: 128400 } );
-		expect( screen.getByText( /128\.400 historical orders/ ) ).toBeInTheDocument();
+		expect( screen.getByText( /128\.400 existing orders/ ) ).toBeInTheDocument();
 
 		const dialog = await openDetails();
 		expect( dialog.getByText( '1.284' ) ).toBeInTheDocument();
@@ -153,6 +153,6 @@ describe( 'numbers', () => {
 		// WordPress prints pt_PT_ao90 as "pt-PT-ao90", which Intl refuses.
 		document.documentElement.lang = 'pt-PT-ao90';
 		await search( 'jane', {}, { backfillPending: 500 } );
-		expect( screen.getByText( /500 historical orders/ ) ).toBeInTheDocument();
+		expect( screen.getByText( /500 existing orders/ ) ).toBeInTheDocument();
 	} );
 } );

@@ -40,6 +40,7 @@
 	<file>uninstall.php</file>
 	<file>src</file>
 	<file>assets/admin/order-finder.asset.php</file>
+	<file>languages</file>
 	<file>vendor/mhm/ui-core/bootstrap.php</file>
 	<file>vendor/mhm/ui-core/register.php</file>
 	<file>vendor/mhm/ui-core/src</file>
@@ -111,6 +112,14 @@
 		consistently, not a debt.
 		-->
 		<exclude name="Universal.Arrays.DisallowShortArraySyntax"/>
+	</rule>
+
+	<!--
+	Generated message arrays: the keys are whole sentences, and lining up the
+	arrows would pad every short one with some 200 spaces.
+	-->
+	<rule ref="WordPress.Arrays.MultipleStatementAlignment">
+		<exclude-pattern>*/languages/*</exclude-pattern>
 	</rule>
 
 	<!--
