@@ -685,6 +685,36 @@ function StatusBadge({
     children: children
   });
 }
+;// ./src-react/OrderLink.jsx
+
+
+/**
+ * Link to the order in WooCommerce.
+ *
+ * It opens a new tab because the search cannot be brought back: the term is
+ * kept neither in the URL nor in the browser, so the Back button would return
+ * to an empty screen.
+ *
+ * @param {Object} props
+ * @param {string} props.href
+ * @param {string} props.className
+ */
+
+function OrderLink({
+  href,
+  className
+}) {
+  return /*#__PURE__*/(0,external_ReactJSXRuntime_namespaceObject.jsxs)("a", {
+    className: className,
+    href: href,
+    target: "_blank",
+    rel: "noopener",
+    children: [(0,external_wp_i18n_namespaceObject.__)('Open in WooCommerce', 'mhm-order-finder'), /*#__PURE__*/(0,external_ReactJSXRuntime_namespaceObject.jsxs)("span", {
+      className: "screen-reader-text",
+      children: [' ', (0,external_wp_i18n_namespaceObject.__)('(opens in a new tab)', 'mhm-order-finder')]
+    })]
+  });
+}
 ;// ./src-react/statusTone.js
 
 
@@ -739,6 +769,7 @@ function fieldLabel(fieldKey) {
   }
 }
 ;// ./src-react/OrderDetailDrawer.jsx
+
 
 
 
@@ -1040,16 +1071,16 @@ function OrderDetailDrawer({
           className: "button button-secondary",
           onClick: onClose,
           children: (0,external_wp_i18n_namespaceObject.__)('Close', 'mhm-order-finder')
-        }), detail && detail.edit_url && /*#__PURE__*/(0,external_ReactJSXRuntime_namespaceObject.jsx)("a", {
+        }), detail && detail.edit_url && /*#__PURE__*/(0,external_ReactJSXRuntime_namespaceObject.jsx)(OrderLink, {
           className: "button button-primary",
-          href: detail.edit_url,
-          children: (0,external_wp_i18n_namespaceObject.__)('Open in WooCommerce', 'mhm-order-finder')
+          href: detail.edit_url
         })]
       })]
     })
   });
 }
 ;// ./src-react/OrderResultsTable.jsx
+
 
 
 
@@ -1075,11 +1106,13 @@ function MaskedTracking({
   const shown = [...numbers.filter(searched), ...numbers.filter(number => !searched(number))].slice(0, TRACKING_SHOWN);
   const left = numbers.length - shown.length;
   return /*#__PURE__*/(0,external_ReactJSXRuntime_namespaceObject.jsxs)(external_ReactJSXRuntime_namespaceObject.Fragment, {
-    children: [shown.map((number, index) => /*#__PURE__*/(0,external_ReactJSXRuntime_namespaceObject.jsx)("div", {
-      children: /*#__PURE__*/(0,external_ReactJSXRuntime_namespaceObject.jsx)("span", {
+    children: [shown.map((number, index) => /*#__PURE__*/(0,external_ReactJSXRuntime_namespaceObject.jsxs)("div", {
+      children: [/*#__PURE__*/(0,external_ReactJSXRuntime_namespaceObject.jsx)("small", {
+        children: fieldLabel('tracking')
+      }), ' ', /*#__PURE__*/(0,external_ReactJSXRuntime_namespaceObject.jsx)("span", {
         dir: "ltr",
         children: number
-      })
+      })]
     }, index)), left > 0 && /*#__PURE__*/(0,external_ReactJSXRuntime_namespaceObject.jsx)("div", {
       children: /*#__PURE__*/(0,external_ReactJSXRuntime_namespaceObject.jsx)("small", {
         children: (0,external_wp_i18n_namespaceObject.sprintf)(/* translators: %s: number of further tracking numbers on the order. */
@@ -1239,10 +1272,9 @@ function OrderResultsTable({
                 (0,external_wp_i18n_namespaceObject.__)('View details for order #%s', 'mhm-order-finder'), row.order_number),
                 onClick: event => onOpenDetail(row.id, event.currentTarget),
                 children: (0,external_wp_i18n_namespaceObject.__)('Details', 'mhm-order-finder')
-              }), row.edit_url && /*#__PURE__*/(0,external_ReactJSXRuntime_namespaceObject.jsx)("a", {
+              }), row.edit_url && /*#__PURE__*/(0,external_ReactJSXRuntime_namespaceObject.jsx)(OrderLink, {
                 className: "button button-link button-small",
-                href: row.edit_url,
-                children: (0,external_wp_i18n_namespaceObject.__)('Edit in WooCommerce', 'mhm-order-finder')
+                href: row.edit_url
               })]
             })
           })]
@@ -1282,9 +1314,9 @@ function describeEmptyPage({
   tooShort
 }) {
   if (tooShort) {
-    return (0,external_wp_i18n_namespaceObject.__)('Type at least 3 characters, or an order number.', 'mhm-order-finder');
+    return (0,external_wp_i18n_namespaceObject.__)('Type at least 3 letters or digits, or an order number.', 'mhm-order-finder');
   }
-  return cursors.length > 1 || nextCursor ? (0,external_wp_i18n_namespaceObject.__)('No orders you can view on this page.', 'mhm-order-finder') : (0,external_wp_i18n_namespaceObject.__)('No matching orders found.', 'mhm-order-finder');
+  return cursors.length > 1 || nextCursor ? (0,external_wp_i18n_namespaceObject.__)('No orders you can view on this page.', 'mhm-order-finder') : (0,external_wp_i18n_namespaceObject.__)('No matching orders found. Type the whole phone number, email address or tracking number, or any part of a name, company or address.', 'mhm-order-finder');
 }
 
 /**
@@ -1420,6 +1452,11 @@ function OrderFinderApp({
       runSearch(term, FIRST_PAGE);
     }, DEBOUNCE_MS);
   }, [term, cancelSearch, runSearch]);
+
+  // Searching is all this screen does, so typing works at once.
+  (0,external_wp_element_namespaceObject.useEffect)(() => {
+    inputRef.current.focus();
+  }, []);
 
   // Cancel the pending timer and in-flight requests on unmount.
   (0,external_wp_element_namespaceObject.useEffect)(() => {

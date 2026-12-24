@@ -20,7 +20,7 @@ const file = ( n ) => path.join( __dirname, '..', '.wordpress-org', `screenshot-
 	await page.locator( '#user_login' ).fill( 'e2e_manager' );
 	await page.locator( '#user_pass' ).fill( process.env.E2E_PASSWORD );
 	await page.locator( '#wp-submit' ).click();
-	await page.waitForURL( /wp-admin/ );
+	await page.waitForURL( /wp-admin/, { waitUntil: 'commit' } );
 	await page.goto( `${ base }/wp-admin/admin.php?page=mhm-order-finder` );
 
 	const search = async ( term, rows ) => {

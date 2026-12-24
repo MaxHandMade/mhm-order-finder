@@ -56,7 +56,12 @@ final class Query {
 				// Phone length counts the digits the user TYPED: the "+" and the
 				// country code the normalizer may add (K-001) are not input, and
 				// must not lift "12345" over the 6-digit minimum.
-				$measurable = 'phone' === $field->name() ? (string) preg_replace( '/\D+/u', '', $trimmed ) : $value;
+				// A partial match looks for each word, so spaces are not input either.
+				if ( 'phone' === $field->name() ) {
+					$measurable = (string) preg_replace( '/\D+/u', '', $trimmed );
+				} else {
+					$measurable = $field->is_partial() ? str_replace( ' ', '', $value ) : $value;
+				}
 
 				if ( mb_strlen( $measurable, 'UTF-8' ) >= $field->min_length() ) {
 					$searchable[ $field->name() ] = $value;

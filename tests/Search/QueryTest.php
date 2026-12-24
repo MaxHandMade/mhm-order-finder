@@ -153,4 +153,16 @@ final class QueryTest extends TestCase {
 		self::assertSame( '#1234', $query->term() );
 		self::assertFalse( $query->is_empty() );
 	}
+
+	/**
+	 * Every word is looked for on its own, so "a e" would match almost any order.
+	 *
+	 * Turns red if: the space counts towards the 3-character minimum.
+	 */
+	public function test_a_space_does_not_count_towards_the_minimum(): void {
+		$registry = new FieldRegistry();
+
+		self::assertSame( array(), array_intersect( array( 'name', 'company', 'address' ), array_keys( Query::for( 'a e', $registry )->searchable() ) ) );
+		self::assertArrayHasKey( 'name', Query::for( 'a el', $registry )->searchable() );
+	}
 }

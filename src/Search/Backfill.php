@@ -41,10 +41,24 @@ final class Backfill {
 	public const CHECK_HOOK = 'mhmorderfinder_index_check';
 
 	/**
-	 * Which order storage the index was built for: "hpos" or "legacy".
+	 * Which order storage the index was built for: "hpos" or "legacy", with
+	 * REOPENING behind it while the old markers are still being removed.
 	 * See follow_storage_switch().
 	 */
 	public const OPTION_STORAGE = 'mhmorderfinder_index_storage';
+
+	private const REOPENING = ':reopening';
+
+	/**
+	 * Markers removed by one statement. All 100,000 in one took 28 seconds, and
+	 * every order saved meanwhile waited for it (measured 2026-12-24).
+	 */
+	public const REOPEN_BATCH = 1000;
+
+	/**
+	 * Seconds an admin page may spend on removing markers.
+	 */
+	private const REOPEN_BUDGET = 2.0;
 
 	/**
 	 * Holds INDEX_VERSION once every order carries it. Without it every admin
@@ -122,6 +136,10 @@ final class Backfill {
 			return true;
 		}
 
+		if ( str_ends_with( (string) get_option( self::OPTION_STORAGE, '' ), self::REOPENING ) ) {
+			return false;
+		}
+
 		if ( 0 !== self::count_pending() ) {
 			return false;
 		}
@@ -169,7 +187,7 @@ final class Backfill {
 				// that cache too, so the marker is dropped here as well.
 				$order->read_meta_data( true );
 				$order->delete_meta_data( ShadowIndex::META_VERSION );
-				ShadowIndex::write( $order );
+				ShadowIndex::on_save( $order );
 
 				if ( ShadowIndex::INDEX_VERSION === (string) $order->get_meta( ShadowIndex::META_VERSION, true, 'edit' ) ) {
 					++$processed;
@@ -226,33 +244,51 @@ final class Backfill {
 	 * index looks complete and answers with the previous phone, name or address
 	 * (measured 2026-12-24). No timestamp tells which copies are behind, so
 	 * every order is checked again; write() rewrites only rows that differ.
+	 *
+	 * Hooked to admin_init, so it takes no argument: WordPress passes one.
 	 */
 	public static function follow_storage_switch(): void {
+		self::continue_storage_switch( self::REOPEN_BUDGET );
+	}
+
+	/**
+	 * The work of follow_storage_switch(), within a time budget.
+	 *
+	 * @param float $seconds Time to spend on removing markers; at least one batch.
+	 * @return bool False while markers are left. The next request continues.
+	 */
+	public static function continue_storage_switch( float $seconds ): bool {
 		if ( ! class_exists( OrderUtil::class ) ) {
-			return;
+			return true;
 		}
 
 		$current = self::uses_hpos() ? 'hpos' : 'legacy';
 		$known   = (string) get_option( self::OPTION_STORAGE, '' );
 
 		if ( $current === $known ) {
-			return;
+			return true;
 		}
 
 		if ( '' === $known ) {
 			update_option( self::OPTION_STORAGE, $current, true );
-			return;
+			return true;
+		}
+
+		if ( $current . self::REOPENING !== $known ) {
+			self::reopen_every_order();
 		}
 
 		// The record moves only after the markers are gone, so a failed or
-		// interrupted reset is tried again on the next request.
-		if ( ! self::reopen_every_order() ) {
-			return;
+		// interrupted reset is continued on the next request.
+		if ( ! self::remove_markers( $seconds ) ) {
+			return false;
 		}
 
 		update_option( self::OPTION_STORAGE, $current, true );
 		self::reset_progress();
 		self::schedule();
+
+		return true;
 	}
 
 	/**
@@ -268,8 +304,6 @@ final class Backfill {
 	 * Activation: orders edited while the plugin was off are indexed again.
 	 */
 	public static function on_activation(): void {
-		self::follow_storage_switch();
-
 		$since = get_option( self::OPTION_DEACTIVATED_AT );
 
 		if ( is_string( $since ) && '' !== $since && function_exists( 'wc_get_order' ) ) {
@@ -277,6 +311,7 @@ final class Backfill {
 		}
 
 		delete_option( self::OPTION_DEACTIVATED_AT );
+		self::follow_storage_switch();
 		self::reset_progress();
 	}
 
@@ -311,8 +346,13 @@ final class Backfill {
 	 * WP-Cron callback: index for TIME_BUDGET seconds, cancel itself once complete.
 	 */
 	public static function handle_cron(): void {
-		self::follow_storage_switch();
-		self::run_for( (float) self::TIME_BUDGET );
+		$started = microtime( true );
+
+		if ( ! self::continue_storage_switch( (float) self::TIME_BUDGET ) ) {
+			return;
+		}
+
+		self::run_for( self::TIME_BUDGET - ( microtime( true ) - $started ) );
 
 		if ( self::is_complete() ) {
 			self::unschedule();
@@ -501,20 +541,66 @@ final class Backfill {
 	}
 
 	/**
-	 * Remove every version marker from the authoritative storage.
-	 *
-	 * @return bool False when the query failed.
+	 * Have follow_storage_switch() remove every marker, over as many requests as
+	 * that takes.
 	 */
-	private static function reopen_every_order(): bool {
+	private static function reopen_every_order(): void {
+		update_option( self::OPTION_STORAGE, ( self::uses_hpos() ? 'hpos' : 'legacy' ) . self::REOPENING, true );
+		self::reset_progress();
+		self::schedule();
+	}
+
+	/**
+	 * Remove version markers from the authoritative storage, batch by batch.
+	 *
+	 * The rows are named by their own id, so a statement locks only rows it
+	 * removes and an order saved at the same moment does not wait for it.
+	 *
+	 * @param float $seconds Time budget; at least one batch.
+	 * @return bool True when none are left; false when the time is up or a query failed.
+	 */
+	private static function remove_markers( float $seconds ): bool {
 		global $wpdb;
 
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- One-off reset; run_batch() reads past the object cache.
-		return false !== $wpdb->delete(
-			self::uses_hpos() ? $wpdb->prefix . 'wc_orders_meta' : $wpdb->postmeta,
-			// phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key -- Plugin-owned marker rows, keyed on the indexed meta_key column.
-			array( 'meta_key' => ShadowIndex::META_VERSION ),
-			array( '%s' )
-		);
+		$started = microtime( true );
+		$table   = self::uses_hpos() ? $wpdb->prefix . 'wc_orders_meta' : $wpdb->postmeta;
+		$column  = self::uses_hpos() ? 'id' : 'meta_id';
+
+		do {
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Plugin-owned marker rows; what is left must come from the table.
+			$ids = $wpdb->get_col(
+				$wpdb->prepare( 'SELECT %i FROM %i WHERE meta_key = %s LIMIT %d', $column, $table, ShadowIndex::META_VERSION, self::REOPEN_BATCH )
+			);
+
+			if ( '' !== $wpdb->last_error ) {
+				return false;
+			}
+
+			if ( array() === $ids ) {
+				return true;
+			}
+
+			$placeholders = implode( ',', array_fill( 0, count( $ids ), '%d' ) );
+			$sql          = self::uses_hpos()
+				? "DELETE FROM {$wpdb->prefix}wc_orders_meta WHERE id IN ({$placeholders})"
+				: "DELETE FROM {$wpdb->postmeta} WHERE meta_id IN ({$placeholders})";
+
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Plugin-owned marker rows; run_batch() drops a marker the object cache still holds.
+			$deleted = $wpdb->query(
+				// phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- Built above from $wpdb identifiers and placeholders only.
+				$wpdb->prepare( $sql, $ids )
+			);
+
+			if ( false === $deleted ) {
+				return false;
+			}
+
+			if ( count( $ids ) < self::REOPEN_BATCH ) {
+				return true;
+			}
+		} while ( microtime( true ) - $started < $seconds );
+
+		return false;
 	}
 
 	private static function uses_hpos(): bool {

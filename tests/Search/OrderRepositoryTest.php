@@ -303,6 +303,27 @@ final class OrderRepositoryTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * Staff type the surname first, or the street after the town.
+	 *
+	 * Turns red if: the words must stand in the stored order, or one matching
+	 * word is enough.
+	 */
+	public function test_the_words_of_a_term_match_in_any_order(): void {
+		$order = new WC_Order();
+		$order->set_billing_first_name( 'Ayşe' );
+		$order->set_billing_last_name( 'Yılmaz' );
+		$order->set_billing_address_1( 'Bağdat Caddesi 12' );
+		$order->set_billing_city( 'Kadıköy' );
+		$order->save();
+
+		$find = fn( string $field, string $value ): array => self::ids( $this->repo()->find( $field, $value, true, 200 ) );
+
+		self::assertSame( array( $order->get_id() ), $find( 'name', Normalizer::name( 'Yılmaz Ayşe' ) ) );
+		self::assertSame( array( $order->get_id() ), $find( 'address', Normalizer::address( 'Kadıköy Bağdat' ) ) );
+		self::assertSame( array(), $find( 'name', Normalizer::name( 'Yılmaz Fatma' ) ) );
+	}
+
+	/**
 	 * LIKE wildcards in user input must be escaped literally.
 	 *
 	 * Turns red if: $wpdb->esc_like() is removed from contains queries.

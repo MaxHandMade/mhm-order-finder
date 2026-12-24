@@ -6,7 +6,7 @@ msgstr ""
 "Language-Team: Turkish\n"
 "Last-Translator: MaxHandMade\n"
 "MIME-Version: 1.0\n"
-"PO-Revision-Date: 2026-12-24T04:55:20+00:00\n"
+"PO-Revision-Date: 2026-12-24T05:17:34+00:00\n"
 "POT-Creation-Date: 2026-12-24T01:42:21+00:00\n"
 "Plural-Forms: nplurals=2; plural=(n > 1);\n"
 "Project-Id-Version: MHM Order Finder – Admin Order Search for WooCommerce 0.0.1\n"
@@ -104,7 +104,7 @@ msgid "You do not have permission to view this order."
 msgstr "Bu siparişi görüntüleme izniniz yok."
 
 #. translators: %s: number of existing WooCommerce orders remaining to be indexed.
-#: src/Search/Backfill.php:360
+#: src/Search/Backfill.php:391
 #, php-format
 msgid "MHM Order Finder is indexing %s existing order in the background so phone, name, company, address, and tracking searches cover your store history."
 msgid_plural "MHM Order Finder is indexing %s existing orders in the background so phone, name, company, address, and tracking searches cover your store history."
@@ -119,291 +119,291 @@ msgstr "Siparişleri firma adına göre aramak için WooCommerce ödeme ayarlar�
 msgid "Dismiss"
 msgstr "Kapat"
 
-#: assets/admin/order-finder.js:724
+#: assets/admin/order-finder.js:712
+msgid "Open in WooCommerce"
+msgstr "WooCommerce'te aç"
+
+#: assets/admin/order-finder.js:714
+msgid "(opens in a new tab)"
+msgstr "(yeni sekmede açılır)"
+
+#: assets/admin/order-finder.js:754
 msgid "Order number"
 msgstr "Sipariş numarası"
 
-#: assets/admin/order-finder.js:726
+#: assets/admin/order-finder.js:756
 msgid "Tracking"
 msgstr "Takip numarası"
 
-#: assets/admin/order-finder.js:728
-#: assets/admin/order-finder.js:960
+#: assets/admin/order-finder.js:758
+#: assets/admin/order-finder.js:991
 msgid "Phone"
 msgstr "Telefon"
 
-#: assets/admin/order-finder.js:730
-#: assets/admin/order-finder.js:975
+#: assets/admin/order-finder.js:760
+#: assets/admin/order-finder.js:1006
 msgid "Email"
 msgstr "E-posta"
 
-#: assets/admin/order-finder.js:732
-#: assets/admin/order-finder.js:946
+#: assets/admin/order-finder.js:762
+#: assets/admin/order-finder.js:977
 msgid "Customer"
 msgstr "Müşteri"
 
-#: assets/admin/order-finder.js:734
-#: assets/admin/order-finder.js:953
+#: assets/admin/order-finder.js:764
+#: assets/admin/order-finder.js:984
 msgid "Company"
 msgstr "Firma"
 
-#: assets/admin/order-finder.js:736
+#: assets/admin/order-finder.js:766
 msgid "Address"
 msgstr "Adres"
 
-#: assets/admin/order-finder.js:800
+#: assets/admin/order-finder.js:831
 msgid "The value could not be copied. Select it and copy it by hand."
 msgstr "Değer kopyalanamadı. Seçip elle kopyalayın."
 
-#: assets/admin/order-finder.js:814
+#: assets/admin/order-finder.js:845
 msgid "Loading order details…"
 msgstr "Sipariş ayrıntıları yükleniyor…"
 
-#: assets/admin/order-finder.js:819
+#: assets/admin/order-finder.js:850
 msgid "Order details loaded."
 msgstr "Sipariş ayrıntıları yüklendi."
 
 #. translators: %s: WooCommerce order number.
-#: assets/admin/order-finder.js:874
+#: assets/admin/order-finder.js:905
 #, js-format
 msgid "Order #%s"
 msgstr "Sipariş #%s"
 
-#: assets/admin/order-finder.js:874
+#: assets/admin/order-finder.js:905
 msgid "Order Details"
 msgstr "Sipariş ayrıntıları"
 
-#: assets/admin/order-finder.js:879
-#: assets/admin/order-finder.js:1042
+#: assets/admin/order-finder.js:910
+#: assets/admin/order-finder.js:1073
 msgid "Close"
 msgstr "Kapat"
 
-#: assets/admin/order-finder.js:894
+#: assets/admin/order-finder.js:925
 msgid "Summary"
 msgstr "Özet"
 
-#: assets/admin/order-finder.js:900
-#: assets/admin/order-finder.js:1148
-#: assets/admin/order-finder.js:1207
+#: assets/admin/order-finder.js:931
+#: assets/admin/order-finder.js:1181
+#: assets/admin/order-finder.js:1240
 msgid "Status"
 msgstr "Durum"
 
-#: assets/admin/order-finder.js:910
+#: assets/admin/order-finder.js:941
 msgid "Date"
 msgstr "Tarih"
 
-#: assets/admin/order-finder.js:917
-#: assets/admin/order-finder.js:1152
-#: assets/admin/order-finder.js:1215
+#: assets/admin/order-finder.js:948
+#: assets/admin/order-finder.js:1185
+#: assets/admin/order-finder.js:1248
 msgid "Total"
 msgstr "Toplam"
 
-#: assets/admin/order-finder.js:924
+#: assets/admin/order-finder.js:955
 msgid "Items"
 msgstr "Ürün adedi"
 
-#: assets/admin/order-finder.js:931
+#: assets/admin/order-finder.js:962
 msgid "Payment"
 msgstr "Ödeme"
 
-#: assets/admin/order-finder.js:940
+#: assets/admin/order-finder.js:971
 msgid "Customer & Contact"
 msgstr "Müşteri ve iletişim"
 
-#: assets/admin/order-finder.js:968
+#: assets/admin/order-finder.js:999
 msgid "Phone number copied to clipboard."
 msgstr "Telefon numarası panoya kopyalandı."
 
-#: assets/admin/order-finder.js:969
+#: assets/admin/order-finder.js:1000
 msgid "Copy phone"
 msgstr "Telefonu kopyala"
 
-#: assets/admin/order-finder.js:983
+#: assets/admin/order-finder.js:1014
 msgid "Email address copied to clipboard."
 msgstr "E-posta adresi panoya kopyalandı."
 
-#: assets/admin/order-finder.js:984
+#: assets/admin/order-finder.js:1015
 msgid "Copy email"
 msgstr "E-postayı kopyala"
 
-#: assets/admin/order-finder.js:992
+#: assets/admin/order-finder.js:1023
 msgid "Addresses"
 msgstr "Adresler"
 
-#: assets/admin/order-finder.js:998
+#: assets/admin/order-finder.js:1029
 msgid "Billing"
 msgstr "Fatura"
 
-#: assets/admin/order-finder.js:1005
+#: assets/admin/order-finder.js:1036
 msgid "Shipping"
 msgstr "Teslimat"
 
-#: assets/admin/order-finder.js:1014
+#: assets/admin/order-finder.js:1045
 msgid "Shipment Tracking"
 msgstr "Gönderi takibi"
 
-#: assets/admin/order-finder.js:1020
+#: assets/admin/order-finder.js:1051
 msgid "Carrier"
 msgstr "Kargo firması"
 
-#: assets/admin/order-finder.js:1028
+#: assets/admin/order-finder.js:1059
 msgid "Tracking number copied to clipboard."
 msgstr "Takip numarası panoya kopyalandı."
 
-#: assets/admin/order-finder.js:1029
+#: assets/admin/order-finder.js:1060
 msgid "Copy tracking"
 msgstr "Takip numarasını kopyala"
 
-#: assets/admin/order-finder.js:1046
-msgid "Open in WooCommerce"
-msgstr "WooCommerce'te aç"
-
 #. translators: %s: number of further tracking numbers on the order.
-#: assets/admin/order-finder.js:1086
+#: assets/admin/order-finder.js:1119
 #, js-format
 msgid "+%s more"
 msgid_plural "+%s more"
 msgstr[0] "+%s daha"
 msgstr[1] "+%s daha"
 
-#: assets/admin/order-finder.js:1136
 #: assets/admin/order-finder.js:1169
+#: assets/admin/order-finder.js:1202
 msgid "Order"
 msgstr "Sipariş"
 
-#: assets/admin/order-finder.js:1140
-#: assets/admin/order-finder.js:1180
+#: assets/admin/order-finder.js:1173
+#: assets/admin/order-finder.js:1213
 msgid "Customer & Company"
 msgstr "Müşteri ve firma"
 
-#: assets/admin/order-finder.js:1144
-#: assets/admin/order-finder.js:1190
+#: assets/admin/order-finder.js:1177
+#: assets/admin/order-finder.js:1223
 msgid "Masked Contact"
 msgstr "Maskelenmiş iletişim"
 
-#: assets/admin/order-finder.js:1156
-#: assets/admin/order-finder.js:1219
+#: assets/admin/order-finder.js:1189
+#: assets/admin/order-finder.js:1252
 msgid "Matched By"
 msgstr "Eşleşen alan"
 
-#: assets/admin/order-finder.js:1160
+#: assets/admin/order-finder.js:1193
 msgid "Actions"
 msgstr "Eylemler"
 
-#: assets/admin/order-finder.js:1227
+#: assets/admin/order-finder.js:1260
 msgid "exact"
 msgstr "birebir"
 
 #. translators: %s: WooCommerce order number.
-#: assets/admin/order-finder.js:1239
+#: assets/admin/order-finder.js:1272
 #, js-format
 msgid "View details for order #%s"
 msgstr "#%s numaralı siparişin ayrıntılarını görüntüle"
 
-#: assets/admin/order-finder.js:1241
+#: assets/admin/order-finder.js:1274
 msgid "Details"
 msgstr "Ayrıntılar"
 
-#: assets/admin/order-finder.js:1245
-msgid "Edit in WooCommerce"
-msgstr "WooCommerce'te düzenle"
+#: assets/admin/order-finder.js:1317
+msgid "Type at least 3 letters or digits, or an order number."
+msgstr "En az 3 harf ya da rakam ya da bir sipariş numarası yazın."
 
-#: assets/admin/order-finder.js:1285
-msgid "Type at least 3 characters, or an order number."
-msgstr "En az 3 karakter ya da bir sipariş numarası yazın."
-
-#: assets/admin/order-finder.js:1287
+#: assets/admin/order-finder.js:1319
 msgid "No orders you can view on this page."
 msgstr "Bu sayfada görüntüleyebileceğiniz sipariş yok."
 
-#: assets/admin/order-finder.js:1287
-msgid "No matching orders found."
-msgstr "Eşleşen sipariş bulunamadı."
+#: assets/admin/order-finder.js:1319
+msgid "No matching orders found. Type the whole phone number, email address or tracking number, or any part of a name, company or address."
+msgstr "Eşleşen sipariş bulunamadı. Telefon numarasını, e-posta adresini ya da takip numarasını eksiksiz yazın; ad, firma ya da adresin bir parçası yeterlidir."
 
 #. translators: %s: number of matching orders shown on this page.
-#: assets/admin/order-finder.js:1302
+#: assets/admin/order-finder.js:1334
 #, js-format
 msgid "Showing %s matching order."
 msgid_plural "Showing %s matching orders."
 msgstr[0] "Eşleşen %s sipariş gösteriliyor."
 msgstr[1] "Eşleşen %s sipariş gösteriliyor."
 
-#: assets/admin/order-finder.js:1303
+#: assets/admin/order-finder.js:1335
 msgid "Only the most recent matches were scanned."
 msgstr "Yalnızca en yeni eşleşmeler tarandı."
 
-#: assets/admin/order-finder.js:1365
+#: assets/admin/order-finder.js:1397
 msgid "Searching orders…"
 msgstr "Siparişler aranıyor…"
 
-#: assets/admin/order-finder.js:1399
+#: assets/admin/order-finder.js:1431
 msgid "Unable to complete the order search."
 msgstr "Sipariş araması tamamlanamadı."
 
-#: assets/admin/order-finder.js:1467
+#: assets/admin/order-finder.js:1504
 msgid "Unable to load order details."
 msgstr "Sipariş ayrıntıları yüklenemedi."
 
 #. translators: %s: number of existing orders remaining in background backfill.
-#: assets/admin/order-finder.js:1499
+#: assets/admin/order-finder.js:1536
 #, js-format
 msgid "Background indexing is still running for %s existing order. Results may be incomplete until indexing finishes."
 msgid_plural "Background indexing is still running for %s existing orders. Results may be incomplete until indexing finishes."
 msgstr[0] "%s mevcut sipariş için arka planda dizine ekleme hâlâ sürüyor. Dizine ekleme bitene kadar sonuçlar eksik olabilir."
 msgstr[1] "%s mevcut sipariş için arka planda dizine ekleme hâlâ sürüyor. Dizine ekleme bitene kadar sonuçlar eksik olabilir."
 
-#: assets/admin/order-finder.js:1501
+#: assets/admin/order-finder.js:1538
 msgid "Search Orders"
 msgstr "Siparişleri ara"
 
-#: assets/admin/order-finder.js:1510
+#: assets/admin/order-finder.js:1547
 msgid "Search term"
 msgstr "Arama terimi"
 
-#: assets/admin/order-finder.js:1519
+#: assets/admin/order-finder.js:1556
 msgid "Phone, email, name, company, address, tracking number, or order number…"
 msgstr "Telefon, e-posta, ad, firma, adres, takip numarası veya sipariş numarası…"
 
-#: assets/admin/order-finder.js:1525
+#: assets/admin/order-finder.js:1562
 msgid "Searching…"
 msgstr "Aranıyor…"
 
-#: assets/admin/order-finder.js:1525
+#: assets/admin/order-finder.js:1562
 msgid "Search"
 msgstr "Ara"
 
-#: assets/admin/order-finder.js:1530
+#: assets/admin/order-finder.js:1567
 msgid "Clear"
 msgstr "Temizle"
 
-#: assets/admin/order-finder.js:1534
+#: assets/admin/order-finder.js:1571
 msgid "Sensitive contact values are masked in search results. Open Details on an order to view or copy full contact fields."
 msgstr "Arama sonuçlarında hassas iletişim bilgileri maskelenir. Tüm iletişim alanlarını görüntülemek veya kopyalamak için bir siparişin Ayrıntılar bölümünü açın."
 
-#: assets/admin/order-finder.js:1541
+#: assets/admin/order-finder.js:1578
 msgid "Try again"
 msgstr "Yeniden dene"
 
-#: assets/admin/order-finder.js:1546
+#: assets/admin/order-finder.js:1583
 msgid "Scanned the 1,000 most recent matching orders. Narrow your search term to locate older orders."
 msgstr "Eşleşen en yeni 1.000 sipariş tarandı. Daha eski siparişleri bulmak için arama teriminizi daraltın."
 
-#: assets/admin/order-finder.js:1549
+#: assets/admin/order-finder.js:1586
 msgid "Search by phone, email, name, company, address, tracking number, or order number."
 msgstr "Telefon, e-posta, ad, firma, adres, takip numarası veya sipariş numarasıyla arayın."
 
-#: assets/admin/order-finder.js:1564
+#: assets/admin/order-finder.js:1601
 msgid "Search results pagination"
 msgstr "Arama sonuçları sayfalaması"
 
-#: assets/admin/order-finder.js:1570
+#: assets/admin/order-finder.js:1607
 msgid "Previous page"
 msgstr "Önceki sayfa"
 
-#: assets/admin/order-finder.js:1576
+#: assets/admin/order-finder.js:1613
 msgid "Next page"
 msgstr "Sonraki sayfa"
 
-#: assets/admin/order-finder.js:1601
+#: assets/admin/order-finder.js:1638
 msgid "MHM Order Finder encountered an unexpected display error. Reload the page to try again."
 msgstr "MHM Order Finder beklenmeyen bir görüntüleme hatasıyla karşılaştı. Yeniden denemek için sayfayı yenileyin."

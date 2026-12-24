@@ -24,7 +24,7 @@ use MHMOrderFinder\Search\FieldRegistry;
 final class AccessPolicy {
 
 	/**
-	 * Built-in Lite 1.0 list visibility contract for the 7 allowlisted fields.
+	 * Built-in list visibility contract for the 7 allowlisted fields.
 	 *
 	 * @var array<string, string>
 	 */
@@ -39,7 +39,7 @@ final class AccessPolicy {
 	);
 
 	/**
-	 * Built-in Lite 1.0 detail visibility contract for the 7 allowlisted fields.
+	 * Built-in detail visibility contract for the 7 allowlisted fields.
 	 *
 	 * @var array<string, string>
 	 */

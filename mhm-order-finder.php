@@ -31,7 +31,7 @@ declare(strict_types=1);
  *            still accepts 6.9).
  *   PHP 8.3  a product decision, not a derivation: WooCommerce and WordPress
  *            both REQUIRE only 7.4, but 8.2 security support ends 2026-12-31,
- *            before Lite 1.0 ships. CI runs 8.3, 8.4 and 8.5.
+ *            before 1.0 ships. CI runs 8.3, 8.4 and 8.5.
  */
 
 if ( ! defined( 'ABSPATH' ) ) {
@@ -51,8 +51,8 @@ define( 'MHMORDERFINDER_UI_CORE_DIR', MHMORDERFINDER_PLUGIN_DIR . 'vendor/mhm/ui
  * so one copy serves the whole site. Requiring bootstrap.php directly would
  * define MHMUICORE_VERSION on the spot and turn every other copy's bootstrap
  * into a no-op -- the first plugin WordPress loaded would win instead of the
- * newest package. This plugin is expected to share sites with Rentiva and its
- * Pro add-on, which register copies of their own.
+ * newest package. This plugin is expected to share sites with Rentiva, which
+ * registers a copy of its own.
  *
  * The literal must equal the version of the package in our own vendor/. Under-
  * reporting hands the site to an older sibling's copy; over-reporting hands it
@@ -115,7 +115,7 @@ function mhmorderfinder_autoload( string $class_name ): void {
 spl_autoload_register( 'mhmorderfinder_autoload' );
 
 /*
- * Open the Lite/Pro seam early.
+ * Open the add-on seam early.
  *
  * Priority 0, and unconditional - it runs even when WooCommerce is absent,
  * because this plugin going inert must not turn an add-on's fill() into a

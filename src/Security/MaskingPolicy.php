@@ -146,7 +146,7 @@ final class MaskingPolicy {
 	}
 
 	/**
-	 * Mask a generic custom field value (for Pro-registered MASK fields) by
+	 * Mask a generic custom field value (for add-on registered MASK fields) by
 	 * preserving at most the trailing 4 characters when the value is long enough.
 	 */
 	public static function generic( string $raw ): string {

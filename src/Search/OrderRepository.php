@@ -176,6 +176,9 @@ final class OrderRepository {
 	 * (meta_key, meta_value) index can narrow the rows before the binary
 	 * comparison - CONVERT() on the column alone defeats any index (B12).
 	 *
+	 * A partial match needs every word of the term, in any order: staff type
+	 * the surname first, or the street after the town.
+	 *
 	 * @param list<string> $values Values an exact match accepts; a partial match reads the first only.
 	 * @return list<Candidate>
 	 */
@@ -197,8 +200,12 @@ final class OrderRepository {
 		}
 
 		if ( $partial ) {
-			$sql  = "{$sql} AND CONVERT(m.meta_value USING utf8mb4) COLLATE utf8mb4_bin LIKE CONVERT(%s USING utf8mb4) COLLATE utf8mb4_bin";
-			$args = array( '%' . $wpdb->esc_like( $values[0] ) . '%' );
+			$args = array();
+
+			foreach ( explode( ' ', $values[0] ) as $word ) {
+				$sql    = "{$sql} AND CONVERT(m.meta_value USING utf8mb4) COLLATE utf8mb4_bin LIKE CONVERT(%s USING utf8mb4) COLLATE utf8mb4_bin";
+				$args[] = '%' . $wpdb->esc_like( $word ) . '%';
+			}
 		} else {
 			$raw    = implode( ',', array_fill( 0, count( $values ), '%s' ) );
 			$binary = implode( ',', array_fill( 0, count( $values ), 'CONVERT(%s USING utf8mb4) COLLATE utf8mb4_bin' ) );

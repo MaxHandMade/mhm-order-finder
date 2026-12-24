@@ -133,12 +133,29 @@ final class ShadowIndex {
 	/**
 	 * Sync shadow meta when WooCommerce saves an order.
 	 *
+	 * This runs inside the save, also at checkout, so an error here is logged
+	 * and never passed on. The order loses its marker instead of keeping a
+	 * marked copy of the previous values; the backfill tries it again.
+	 *
 	 * @param mixed $order The saved object; WooCommerce also saves refunds and
 	 *                     WC_Order subclasses (e.g. subscriptions) here.
 	 */
 	public static function on_save( $order ): void {
-		if ( self::is_indexable( $order ) ) {
+		if ( ! self::is_indexable( $order ) ) {
+			return;
+		}
+
+		try {
 			self::write( $order );
+		} catch ( \Throwable $error ) {
+			self::delete_version_row( (int) $order->get_id() );
+			Backfill::mark_incomplete();
+
+			// Not the message: it may quote what the customer typed.
+			wc_get_logger()->error(
+				sprintf( 'Order %d could not be indexed: %s in %s:%d', $order->get_id(), get_class( $error ), $error->getFile(), $error->getLine() ),
+				array( 'source' => 'mhm-order-finder' )
+			);
 		}
 	}
 
@@ -199,7 +216,10 @@ final class ShadowIndex {
 		$changed  = false;
 
 		foreach ( $single as $key => $value ) {
-			if ( ! $order->meta_exists( $key ) || (string) $order->get_meta( $key, true, 'edit' ) !== $value ) {
+			$rows = $order->get_meta( $key, false, 'edit' );
+
+			// Two writers at once leave two rows; update_meta_data() keeps one.
+			if ( ! is_array( $rows ) || 1 !== count( $rows ) || (string) $order->get_meta( $key, true, 'edit' ) !== $value ) {
 				$order->update_meta_data( $key, $value );
 				$changed = true;
 			}

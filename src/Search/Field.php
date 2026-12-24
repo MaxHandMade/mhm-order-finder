@@ -40,7 +40,7 @@ final class Field {
 	/**
 	 * Optional external candidate finder for add-on registered fields.
 	 *
-	 * Built-in Lite fields leave this null and are queried by OrderRepository.
+	 * Built-in fields leave this null and are queried by OrderRepository.
 	 *
 	 * @var (callable(string, bool, int): list<Candidate>)|null
 	 */
@@ -120,7 +120,7 @@ final class Field {
 
 	/**
 	 * Return the optional external candidate finder callback, or null for
-	 * built-in Lite fields handled by OrderRepository.
+	 * built-in fields handled by OrderRepository.
 	 *
 	 * @return (callable(string, bool, int): list<Candidate>)|null
 	 */

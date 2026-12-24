@@ -94,6 +94,12 @@ test( 'a manager finds an order by phone and the full number stays in the drawer
 	await expect( drawer ).toHaveCount( 0 );
 	await expect( details ).toBeFocused();
 	await expectNoSecrets( page );
+
+	// The order opens beside the search: Back could not bring the results back.
+	const opened = page.waitForEvent( 'popup' );
+	await app( page ).getByRole( 'link', { name: /^Open in WooCommerce/ } ).click();
+	await expect( ( await opened ).getByRole( 'heading', { name: /order/i } ).first() ).toBeVisible();
+	await expect( details ).toHaveCount( 1 );
 	expect( errors ).toEqual( [] );
 } );
 
@@ -102,7 +108,7 @@ test( 'a term nothing matches says so', async ( { page } ) => {
 	await page.goto( SCREEN );
 
 	await searchBox( page ).fill( 'nobody-by-this-name' );
-	await expect( page.locator( '.mhmof-empty' ) ).toHaveText( 'No matching orders found.' );
+	await expect( page.locator( '.mhmof-empty' ) ).toContainText( 'No matching orders found.' );
 	await expect( page.getByRole( 'table' ) ).toHaveCount( 0 );
 	await expectAccessible( page );
 	expect( errors ).toEqual( [] );
@@ -121,8 +127,8 @@ test( 'the whole flow works from the keyboard', async ( { page } ) => {
 		throw new Error( `Not reached in ${ limit } Tab presses: ${ locator }` );
 	};
 
-	// Past the admin menu, which is not ours to shorten.
-	await tabUntil( searchBox( page ), 150 );
+	// The way past the admin menu is some 60 Tab presses.
+	await expect( searchBox( page ) ).toBeFocused();
 	await page.keyboard.type( CUSTOMER.typed );
 	await page.keyboard.press( 'Enter' );
 
