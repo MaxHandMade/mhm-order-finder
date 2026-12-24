@@ -1,6 +1,6 @@
 {
     "name": "mhm-order-finder-admin",
-    "version": "0.0.1",
+    "version": "1.0.0",
     "private": true,
     "description": "React admin interface for MHM Order Finder.",
     "license": "GPL-2.0-or-later",

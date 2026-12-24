@@ -13,7 +13,7 @@ return array(
 	'language' => 'tr_TR',
 	'project-id-version' => 'MHM Order Finder – Admin Order Search for WooCommerce 0.0.1',
 	'pot-creation-date' => '2026-12-24T01:42:21+00:00',
-	'translation-revision-date' => '2026-12-24T01:55:58+00:00',
+	'translation-revision-date' => '2026-12-24T04:55:20+00:00',
 	'x-generator' => 'WP-CLI',
 	'messages' => array(
 		'MHM Order Finder – Admin Order Search for WooCommerce' => 'MHM Order Finder – WooCommerce yönetimi için sipariş arama',

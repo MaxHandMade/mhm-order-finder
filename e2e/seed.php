@@ -18,10 +18,11 @@ foreach ( array(
 ) as $login => $user_role ) {
 	$user_id = wp_insert_user(
 		array(
-			'user_login' => $login,
-			'user_pass'  => getenv( 'E2E_PASSWORD' ),
-			'user_email' => $login . '@example.test',
-			'role'       => $user_role,
+			'user_login'   => $login,
+			'user_pass'    => getenv( 'E2E_PASSWORD' ),
+			'user_email'   => $login . '@example.test',
+			'role'         => $user_role,
+			'display_name' => ucwords( str_replace( '_', ' ', $user_role ) ),
 		)
 	);
 
@@ -34,6 +35,7 @@ foreach ( array(
 update_option( 'woocommerce_default_country', 'TR:TR34' );
 update_option( 'woocommerce_currency', 'TRY' );
 update_option( 'woocommerce_coming_soon', 'no' );
+update_option( 'woocommerce_checkout_company_field', 'optional' );
 update_option( 'woocommerce_onboarding_profile', array( 'skipped' => true ) );
 
 // No mail server here, and nobody to write to.
@@ -44,12 +46,12 @@ add_filter( 'pre_wp_mail', '__return_true' );
  * total, carrier, tracking number.
  */
 $rows = array(
-	array( 'Ayşe', 'Yılmaz', 'Yılmaz Tekstil', '0532 123 45 67', 'ayse.yilmaz@example.com', 'Bağdat Caddesi 12', 'İstanbul', 'TR34', 'processing', 1249.90, 'yurtici-kargo', '104512345678' ),
-	array( 'Mehmet', 'Demir', '', '0533 555 01 02', 'mehmet.demir@example.com', 'Atatürk Bulvarı 45', 'Ankara', 'TR06', 'completed', 389.50, 'aras-kargo', '2210098765432' ),
-	array( 'Elif', 'Yılmaz', '', '0535 555 01 03', 'elif.yilmaz@example.com', 'Kordon Boyu 8', 'İzmir', 'TR35', 'completed', 742.00, '', '' ),
-	array( 'Can', 'Öztürk', 'Öztürk Mobilya', '0536 555 01 04', 'can@ozturkmobilya.example', 'Sanayi Sokak 3', 'Bursa', 'TR16', 'on-hold', 5120.00, '', '' ),
-	array( 'Zeynep', 'Kaya', '', '0537 555 01 05', 'zeynep.kaya@example.com', 'Lara Yolu 77', 'Antalya', 'TR07', 'refunded', 210.25, '', '' ),
-	array( 'Burak', 'Yılmaz', 'Yılmaz Otomotiv', '0538 555 01 06', 'burak@yilmazoto.example', 'Organize Sanayi 21', 'Konya', 'TR42', 'pending', 980.75, '', '' ),
+	array( 'Ayşe', 'Yılmaz', 'Yılmaz Tekstil', '0532 123 45 67', 'ayse.yilmaz@example.com', 'Bağdat Caddesi 12', 'Kadıköy', 'TR34', 'processing', 1249.90, 'Yurtiçi Kargo', '104512345678' ),
+	array( 'Mehmet', 'Demir', '', '0533 555 01 02', 'mehmet.demir@example.com', 'Atatürk Bulvarı 45', 'Çankaya', 'TR06', 'completed', 389.50, 'Aras Kargo', '2210098765432' ),
+	array( 'Elif', 'Yılmaz', '', '0535 555 01 03', 'elif.yilmaz@example.com', 'Kordon Boyu 8', 'Konak', 'TR35', 'completed', 742.00, '', '' ),
+	array( 'Can', 'Öztürk', 'Öztürk Mobilya', '0536 555 01 04', 'can@ozturkmobilya.example', 'Sanayi Sokak 3', 'Nilüfer', 'TR16', 'on-hold', 5120.00, '', '' ),
+	array( 'Zeynep', 'Kaya', '', '0537 555 01 05', 'zeynep.kaya@example.com', 'Lara Yolu 77', 'Muratpaşa', 'TR07', 'refunded', 210.25, '', '' ),
+	array( 'Burak', 'Yılmaz', 'Yılmaz Otomotiv', '0538 555 01 06', 'burak@yilmazoto.example', 'Organize Sanayi 21', 'Selçuklu', 'TR42', 'pending', 980.75, '', '' ),
 );
 
 foreach ( $rows as $index => $row ) {
@@ -81,13 +83,13 @@ foreach ( $rows as $index => $row ) {
 	$order->set_total( $row[9] );
 
 	if ( '' !== $row[11] ) {
-		// The shape Advanced Shipment Tracking stores.
+		// The shape Advanced Shipment Tracking stores for a carrier typed by hand.
 		$order->update_meta_data(
 			'_wc_shipment_tracking_items',
 			array(
 				array(
-					'tracking_provider'        => $row[10],
-					'custom_tracking_provider' => '',
+					'tracking_provider'        => '',
+					'custom_tracking_provider' => $row[10],
 					'tracking_number'          => $row[11],
 					'date_shipped'             => time(),
 					'tracking_id'              => md5( $row[11] ),

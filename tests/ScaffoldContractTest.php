@@ -161,6 +161,33 @@ class ScaffoldContractTest extends WP_UnitTestCase
 	}
 
 	/**
+	 * What WordPress.org shows on the plugin page, checked against the plugin.
+	 *
+	 * Turns red if: a release goes out without its changelog entry, a screenshot
+	 * has no caption or a caption no screenshot, the short description is cut
+	 * off (150 characters), or the name appears without "MHM" (K-010).
+	 */
+	public function test_the_readme_matches_the_release(): void
+	{
+		$root   = dirname(MHMORDERFINDER_PLUGIN_FILE);
+		$readme = (string) file_get_contents($root . '/readme.txt');
+
+		$this->assertSame(1, preg_match('/^== Changelog ==\s+= (\S+) =$/m', $readme, $changelog));
+		$this->assertSame(MHMORDERFINDER_VERSION, $changelog[1]);
+
+		$this->assertSame(1, preg_match('/^== Screenshots ==\s+(.+?)^==/ms', $readme, $section));
+		$captions = preg_match_all('/^\d+\. /m', $section[1]);
+		$this->assertGreaterThan(0, $captions);
+		$this->assertCount($captions, (array) glob($root . '/.wordpress-org/screenshot-*.png'));
+		$this->assertFileExists($root . "/.wordpress-org/screenshot-{$captions}.png");
+
+		$this->assertSame(1, preg_match('/^License URI:.*\R\R(.+)$/m', $readme, $short));
+		$this->assertLessThanOrEqual(150, mb_strlen($short[1]));
+
+		$this->assertDoesNotMatchRegularExpression('/(?<!MHM )Order Finder/', $readme);
+	}
+
+	/**
 	 * The header must describe the product that ships, not the empty scaffold
 	 * the file started as.
 	 *
