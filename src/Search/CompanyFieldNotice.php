@@ -26,9 +26,11 @@ final class CompanyFieldNotice {
 
 	public const DISMISS_NONCE = '_mhmorderfinder_nonce';
 
+	/**
+	 * Only the dismiss action: AdminPage shows the notice on its own screen.
+	 */
 	public static function hook(): void {
 		add_action( 'admin_init', array( self::class, 'handle_dismiss' ) );
-		add_action( 'admin_notices', array( self::class, 'render' ) );
 	}
 
 	/**
