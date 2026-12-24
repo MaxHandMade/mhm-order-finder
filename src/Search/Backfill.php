@@ -163,7 +163,10 @@ final class Backfill {
 			if ( ShadowIndex::is_indexable( $order ) ) {
 				// The table says this order has no marker. A persistent object
 				// cache may still say it has one, and write() would believe it.
+				// With HPOS data caching on, the forced read is served from
+				// that cache too, so the marker is dropped here as well.
 				$order->read_meta_data( true );
+				$order->delete_meta_data( ShadowIndex::META_VERSION );
 				ShadowIndex::write( $order );
 
 				if ( ShadowIndex::INDEX_VERSION === (string) $order->get_meta( ShadowIndex::META_VERSION, true, 'edit' ) ) {

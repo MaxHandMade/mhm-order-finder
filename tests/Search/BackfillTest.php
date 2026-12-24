@@ -15,6 +15,7 @@ use MHMOrderFinder\Search\MatchedOrder;
 use MHMOrderFinder\Search\OrderRepository;
 use MHMOrderFinder\Search\SearchService;
 use MHMOrderFinder\Search\ShadowIndex;
+use Automattic\WooCommerce\Utilities\OrderUtil;
 use WC_Order;
 use WP_UnitTestCase;
 
@@ -411,6 +412,47 @@ final class BackfillTest extends WP_UnitTestCase {
 
 		self::assertSame( 1, Backfill::run_batch( 10 ) );
 		self::assertSame( 0, Backfill::pending_count() );
+	}
+
+	/**
+	 * WooCommerce's optional HPOS data caching keeps order meta in the object
+	 * cache with no expiry, and read_meta_data( true ) reads from there, not
+	 * from the table (WooCommerce 11.1 and 11.4.1, OrdersTableDataStoreMeta).
+	 *
+	 * Turns red if: the batch decides from cached meta that the marker exists.
+	 * It then reports the order as written on every run and the index never ends.
+	 */
+	public function test_a_reopened_order_is_indexed_with_hpos_data_caching_on(): void {
+		if ( ! ( new OrderRepository() )->uses_hpos() ) {
+			self::markTestSkipped( 'HPOS data caching needs HPOS.' );
+		}
+
+		$caching = static fn(): string => 'yes';
+		add_filter( 'pre_option_woocommerce_hpos_datastore_caching_enabled', $caching );
+
+		try {
+			self::assertTrue( OrderUtil::custom_orders_table_datastore_cache_enabled() );
+
+			$order = new WC_Order();
+			$order->set_billing_phone( '0532 123 45 67' );
+			$order->save();
+			wc_get_order( $order->get_id() )->get_meta( ShadowIndex::META_VERSION );
+
+			update_option( Backfill::OPTION_STORAGE, 'legacy' );
+			Backfill::follow_storage_switch();
+			self::assertSame( 1, Backfill::pending_count() );
+			self::assertSame(
+				ShadowIndex::INDEX_VERSION,
+				(string) wc_get_order( $order->get_id() )->get_meta( ShadowIndex::META_VERSION ),
+				'The cache no longer serves the removed marker, so this test proves nothing.'
+			);
+
+			self::assertSame( 1, Backfill::run_batch( 10 ) );
+			self::assertSame( 0, Backfill::pending_count() );
+			self::assertSame( array( $order->get_id() ), self::search_ids( '0532 123 45 67' ) );
+		} finally {
+			remove_filter( 'pre_option_woocommerce_hpos_datastore_caching_enabled', $caching );
+		}
 	}
 
 	/**
