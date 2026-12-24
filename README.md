@@ -3,8 +3,8 @@
 Find a WooCommerce order without its order number - by phone, email, name,
 company, address or tracking number.
 
-The Lite plugin is read-only: it never edits an order, never changes the
-WooCommerce Orders screen and sends nothing to an outside service.
+It never changes an order's details, leaves the WooCommerce Orders screen as it
+is and sends nothing to an outside service.
 
 | Searched field | Notes |
 |---|---|
@@ -13,23 +13,21 @@ WooCommerce Orders screen and sends nothing to an outside service.
 | Billing email | |
 | Billing name | partial match |
 | Billing company | partial match |
-| Billing address and city | partial match |
+| Billing address and town or city | partial match |
 | Tracking number | Advanced Shipment Tracking 4.0.2 or later |
 
 Requires WordPress 7.0, WooCommerce 11.1 and PHP 8.3. High-Performance Order
 Storage and the legacy order tables behave the same.
 
-## Repository layout
+## Building the admin screen
 
-| Repo | Visibility | Holds |
-|---|---|---|
-| `mhm-order-finder` | this one | shipped free plugin source |
-| `mhm-order-finder-dev` | private | environment + internal documents |
-| `mhm-order-finder-docs` | private (for now) | user documentation |
-| `mhm-order-finder-pro` | private | Pro add-on source |
+The React source is in `src-react`, the built files are in `assets/admin`.
 
-Plans, specs and audits live in `mhm-order-finder-dev` and never in this
-repository.
+```bash
+composer install
+npm ci
+npm run build
+```
 
 ## Gates
 
