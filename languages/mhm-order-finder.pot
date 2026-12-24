@@ -8,8 +8,8 @@ msgstr ""
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "MIME-Version: 1.0\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"POT-Creation-Date: 2026-12-24T01:55:56+00:00\n"
-"Project-Id-Version: MHM Order Finder – Admin Order Search for WooCommerce 0.0.1\n"
+"POT-Creation-Date: 2026-12-24T04:55:13+00:00\n"
+"Project-Id-Version: MHM Order Finder – Admin Order Search for WooCommerce 1.0.0\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/mhm-order-finder\n"
 "X-Domain: mhm-order-finder\n"
 "X-Generator: WP-CLI 3.0.1\n"
@@ -42,8 +42,8 @@ msgstr ""
 msgid "MHM Order Finder requires WooCommerce to be installed and active."
 msgstr ""
 
-#: src/Admin/AdminPage.php:50
-#: src/Admin/AdminPage.php:144
+#: src/Admin/AdminPage.php:51
+#: src/Admin/AdminPage.php:147
 msgid "MHM Order Finder"
 msgstr ""
 
@@ -111,11 +111,11 @@ msgid_plural "MHM Order Finder is indexing %s existing orders in the background 
 msgstr[0] ""
 msgstr[1] ""
 
-#: src/Search/CompanyFieldNotice.php:107
+#: src/Search/CompanyFieldNotice.php:109
 msgid "To search orders by company name, enable the Company Name field in WooCommerce checkout settings. While it is hidden, customers cannot enter a company name and most existing orders will have this field empty."
 msgstr ""
 
-#: src/Search/CompanyFieldNotice.php:112
+#: src/Search/CompanyFieldNotice.php:114
 msgid "Dismiss"
 msgstr ""
 

@@ -62,7 +62,7 @@ define( 'WP_DEBUG_DISPLAY', false );
 define( 'DISABLE_WP_CRON', true );
 define( 'WP_HTTP_BLOCK_EXTERNAL', true );
 PHP
-wp core install --url="http://localhost:$PORT" --title="Order Finder e2e" --admin_user=e2e_admin \
+wp core install --url="http://localhost:$PORT" --title="Demo Shop" --admin_user=e2e_admin \
 	--admin_password="$E2E_PASSWORD" --admin_email=admin@example.test --skip-email --quiet
 
 wp plugin install "$WC_ZIP" --activate
