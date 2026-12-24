@@ -1298,8 +1298,8 @@ function describeResults(results) {
     rows,
     ceilingReached
   } = results;
-  const count = 0 === rows.length ? describeEmptyPage(results) : (0,external_wp_i18n_namespaceObject.sprintf)(/* translators: %d: number of matching orders shown on this page. */
-  (0,external_wp_i18n_namespaceObject._n)('Showing %d matching order.', 'Showing %d matching orders.', rows.length, 'mhm-order-finder'), rows.length);
+  const count = 0 === rows.length ? describeEmptyPage(results) : (0,external_wp_i18n_namespaceObject.sprintf)(/* translators: %s: number of matching orders shown on this page. */
+  (0,external_wp_i18n_namespaceObject._n)('Showing %s matching order.', 'Showing %s matching orders.', rows.length, 'mhm-order-finder'), formatCount(rows.length));
   return ceilingReached ? `${count} ${(0,external_wp_i18n_namespaceObject.__)('Only the most recent matches were scanned.', 'mhm-order-finder')}` : count;
 }
 
@@ -1495,8 +1495,8 @@ function OrderFinderApp({
       children: announcement
     }), backfillPending > 0 && /*#__PURE__*/(0,external_ReactJSXRuntime_namespaceObject.jsx)(InlineNotice, {
       tone: "info",
-      children: (0,external_wp_i18n_namespaceObject.sprintf)(/* translators: %s: number of historical orders remaining in background backfill. */
-      (0,external_wp_i18n_namespaceObject._n)('Background indexing is still running for %s historical order. Results may be incomplete until indexing finishes.', 'Background indexing is still running for %s historical orders. Results may be incomplete until indexing finishes.', backfillPending, 'mhm-order-finder'), formatCount(backfillPending))
+      children: (0,external_wp_i18n_namespaceObject.sprintf)(/* translators: %s: number of existing orders remaining in background backfill. */
+      (0,external_wp_i18n_namespaceObject._n)('Background indexing is still running for %s existing order. Results may be incomplete until indexing finishes.', 'Background indexing is still running for %s existing orders. Results may be incomplete until indexing finishes.', backfillPending, 'mhm-order-finder'), formatCount(backfillPending))
     }), /*#__PURE__*/(0,external_ReactJSXRuntime_namespaceObject.jsxs)(Widget, {
       title: (0,external_wp_i18n_namespaceObject.__)('Search Orders', 'mhm-order-finder'),
       icon: "search",
@@ -1516,7 +1516,7 @@ function OrderFinderApp({
             maxLength: maxTermLength,
             autoComplete: "off",
             spellCheck: false,
-            placeholder: (0,external_wp_i18n_namespaceObject.__)('Phone, email, tracking #, name, company, address, or order #…', 'mhm-order-finder'),
+            placeholder: (0,external_wp_i18n_namespaceObject.__)('Phone, email, name, company, address, tracking number, or order number…', 'mhm-order-finder'),
             onChange: event => setInput(event.target.value)
           })]
         }), /*#__PURE__*/(0,external_ReactJSXRuntime_namespaceObject.jsx)("button", {
@@ -1598,7 +1598,7 @@ if (mountNode) {
   root.render(/*#__PURE__*/(0,external_ReactJSXRuntime_namespaceObject.jsx)(components_ErrorBoundary, {
     fallback: /*#__PURE__*/(0,external_ReactJSXRuntime_namespaceObject.jsx)(InlineNotice, {
       tone: "error",
-      children: (0,external_wp_i18n_namespaceObject.__)('Order Finder encountered an unexpected display error. Reload the page to try again.', 'mhm-order-finder')
+      children: (0,external_wp_i18n_namespaceObject.__)('MHM Order Finder encountered an unexpected display error. Reload the page to try again.', 'mhm-order-finder')
     }),
     children: /*#__PURE__*/(0,external_ReactJSXRuntime_namespaceObject.jsx)(OrderFinderApp, {
       config: config

@@ -91,6 +91,25 @@ jobs:
 
       - run: composer run phpstan
 
+  i18n:
+    name: i18n (source, .po and compiled files agree)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      # WP-CLI's own extractor is what the check compares against, so its
+      # version is pinned: a new release may word a comment differently.
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          coverage: none
+          tools: composer, wp-cli:3.0.1
+
+      - name: Announce what this gate checks
+        run: echo "Gate:i18n - every source string is in the template, translated, and compiled into .mo, .l10n.php and .json."
+
+      - run: composer run check:i18n
+
   admin-ui:
     name: admin-ui (Jest + committed bundle)
     runs-on: ubuntu-latest

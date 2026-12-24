@@ -33,12 +33,14 @@
             "@check:uicore-version",
             "@phpcs",
             "@check:gate-coverage",
+            "@check:i18n",
             "@phpstan:0",
             "@phpstan",
             "@test"
         ],
         "check:uicore-version": "@php ./bin/check-uicore-version.php",
-        "check:gate-coverage": "@php ./bin/check-gate-coverage.php"
+        "check:gate-coverage": "@php ./bin/check-gate-coverage.php",
+        "check:i18n": "@php ./bin/check-i18n.php"
     },
     "scripts-descriptions": {
         "gates": "Every gate, in the order CI runs them. Local and CI call the SAME script - a second command line written by hand in the workflow is what produces local-green/CI-red divergence."

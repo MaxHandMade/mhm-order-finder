@@ -18,7 +18,7 @@ if ( mountNode ) {
 			fallback={
 				<InlineNotice tone="error">
 					{ __(
-						'Order Finder encountered an unexpected display error. Reload the page to try again.',
+						'MHM Order Finder encountered an unexpected display error. Reload the page to try again.',
 						'mhm-order-finder'
 					) }
 				</InlineNotice>

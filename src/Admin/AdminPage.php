@@ -47,7 +47,7 @@ final class AdminPage {
 	 * with its reports, see WC_Admin_Menus::can_view_woocommerce_menu_item()).
 	 */
 	public static function register_menu(): void {
-		$title  = __( 'Order Finder', 'mhm-order-finder' );
+		$title  = __( 'MHM Order Finder', 'mhm-order-finder' );
 		$render = array( self::class, 'render' );
 
 		if ( current_user_can( 'edit_others_shop_orders' ) ) {
@@ -141,7 +141,7 @@ final class AdminPage {
 
 		printf(
 			'<div class="wrap mhmui-admin mhmof-wrap"><h1>%s</h1><hr class="wp-header-end"><div id="mhmorderfinder-app" class="mhmof-app"></div></div>',
-			esc_html__( 'Order Finder', 'mhm-order-finder' )
+			esc_html__( 'MHM Order Finder', 'mhm-order-finder' )
 		);
 	}
 }

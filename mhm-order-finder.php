@@ -1,6 +1,6 @@
 <?php
 /**
- * Plugin Name:       MHM Order Finder for WooCommerce
+ * Plugin Name:       MHM Order Finder – Admin Order Search for WooCommerce
  * Plugin URI:        https://github.com/MaxHandMade/mhm-order-finder
  * Description:       Find a WooCommerce order without its order number - by phone, email, name, company, address or tracking number.
  * Version:           0.0.1

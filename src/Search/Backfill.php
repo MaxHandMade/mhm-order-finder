@@ -93,7 +93,9 @@ final class Backfill {
 		if ( ! isset( $schedules[ self::CRON_SCHEDULE ] ) ) {
 			$schedules[ self::CRON_SCHEDULE ] = array(
 				'interval' => 5 * MINUTE_IN_SECONDS,
-				'display'  => __( 'Every 5 minutes (MHM Order Finder)', 'mhm-order-finder' ),
+				// Not translated: other plugins may ask for the schedules before
+				// translations may load. Only cron tools show this label.
+				'display'  => 'Every 5 minutes (MHM Order Finder)',
 			);
 		}
 
@@ -354,10 +356,10 @@ final class Backfill {
 		}
 
 		$message = sprintf(
-			/* translators: %s: number of pre-existing WooCommerce orders remaining to be indexed. */
+			/* translators: %s: number of existing WooCommerce orders remaining to be indexed. */
 			_n(
-				'MHM Order Finder is indexing %s pre-existing order in the background so phone, name, company, address, and tracking searches cover your store history.',
-				'MHM Order Finder is indexing %s pre-existing orders in the background so phone, name, company, address, and tracking searches cover your store history.',
+				'MHM Order Finder is indexing %s existing order in the background so phone, name, company, address, and tracking searches cover your store history.',
+				'MHM Order Finder is indexing %s existing orders in the background so phone, name, company, address, and tracking searches cover your store history.',
 				$pending,
 				'mhm-order-finder'
 			),

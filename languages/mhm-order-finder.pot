@@ -1,0 +1,409 @@
+# Copyright (C) 2026 MaxHandMade
+# This file is distributed under the GPL-2.0-or-later.
+msgid ""
+msgstr ""
+"Content-Transfer-Encoding: 8bit\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Language-Team: LANGUAGE <LL@li.org>\n"
+"Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
+"MIME-Version: 1.0\n"
+"PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
+"POT-Creation-Date: 2026-12-24T01:55:56+00:00\n"
+"Project-Id-Version: MHM Order Finder – Admin Order Search for WooCommerce 0.0.1\n"
+"Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/mhm-order-finder\n"
+"X-Domain: mhm-order-finder\n"
+"X-Generator: WP-CLI 3.0.1\n"
+
+#. Plugin Name of the plugin
+#: mhm-order-finder.php:3
+msgid "MHM Order Finder – Admin Order Search for WooCommerce"
+msgstr ""
+
+#. Plugin URI of the plugin
+#: mhm-order-finder.php:4
+msgid "https://github.com/MaxHandMade/mhm-order-finder"
+msgstr ""
+
+#. Description of the plugin
+#: mhm-order-finder.php:5
+msgid "Find a WooCommerce order without its order number - by phone, email, name, company, address or tracking number."
+msgstr ""
+
+#. Author of the plugin
+#: mhm-order-finder.php:12
+msgid "MaxHandMade"
+msgstr ""
+
+#: mhm-order-finder.php:140
+msgid "MHM Order Finder is missing its bundled mhm/ui-core package and cannot start. Reinstall the plugin."
+msgstr ""
+
+#: mhm-order-finder.php:224
+msgid "MHM Order Finder requires WooCommerce to be installed and active."
+msgstr ""
+
+#: src/Admin/AdminPage.php:50
+#: src/Admin/AdminPage.php:144
+msgid "MHM Order Finder"
+msgstr ""
+
+#: src/Admin/PrivacyPolicy.php:35
+msgid "To find orders, this plugin keeps a simplified copy of these order details: billing phone number, customer name, company, billing address and city, and shipment tracking number."
+msgstr ""
+
+#: src/Admin/PrivacyPolicy.php:37
+msgid "The copy is stored with the order in your own database and is not sent anywhere."
+msgstr ""
+
+#: src/Admin/PrivacyPolicy.php:39
+msgid "The copy follows the order: what the WooCommerce tools erase from an order is replaced in the copy too. They do not erase shipment tracking numbers. When you uninstall the plugin, every copy is deleted."
+msgstr ""
+
+#: src/Admin/PrivacyPolicy.php:41
+msgid "Suggested text:"
+msgstr ""
+
+#: src/Admin/PrivacyPolicy.php:43
+msgid "We keep a searchable copy of the contact and delivery details in your order, so that our staff can find it when you contact us. It is kept for as long as the order itself."
+msgstr ""
+
+#: src/Rest/OrderSearchController.php:169
+msgid "Authentication is required to search orders."
+msgstr ""
+
+#: src/Rest/OrderSearchController.php:177
+msgid "You do not have permission to search orders."
+msgstr ""
+
+#: src/Rest/OrderSearchController.php:200
+msgid "Authentication is required to view order details."
+msgstr ""
+
+#: src/Rest/OrderSearchController.php:208
+msgid "You do not have permission to view order details."
+msgstr ""
+
+#: src/Rest/OrderSearchController.php:226
+msgid "Send the search term in the request body, not in the URL."
+msgstr ""
+
+#: src/Rest/OrderSearchController.php:237
+msgid "Search term exceeds the maximum allowed length."
+msgstr ""
+
+#: src/Rest/OrderSearchController.php:248
+msgid "The pagination cursor is invalid."
+msgstr ""
+
+#: src/Rest/OrderSearchController.php:324
+msgid "Order not found."
+msgstr ""
+
+#: src/Rest/OrderSearchController.php:332
+msgid "You do not have permission to view this order."
+msgstr ""
+
+#. translators: %s: number of existing WooCommerce orders remaining to be indexed.
+#: src/Search/Backfill.php:360
+#, php-format
+msgid "MHM Order Finder is indexing %s existing order in the background so phone, name, company, address, and tracking searches cover your store history."
+msgid_plural "MHM Order Finder is indexing %s existing orders in the background so phone, name, company, address, and tracking searches cover your store history."
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/Search/CompanyFieldNotice.php:107
+msgid "To search orders by company name, enable the Company Name field in WooCommerce checkout settings. While it is hidden, customers cannot enter a company name and most existing orders will have this field empty."
+msgstr ""
+
+#: src/Search/CompanyFieldNotice.php:112
+msgid "Dismiss"
+msgstr ""
+
+#: assets/admin/order-finder.js:724
+msgid "Order number"
+msgstr ""
+
+#: assets/admin/order-finder.js:726
+msgid "Tracking"
+msgstr ""
+
+#: assets/admin/order-finder.js:728
+#: assets/admin/order-finder.js:960
+msgid "Phone"
+msgstr ""
+
+#: assets/admin/order-finder.js:730
+#: assets/admin/order-finder.js:975
+msgid "Email"
+msgstr ""
+
+#: assets/admin/order-finder.js:732
+#: assets/admin/order-finder.js:946
+msgid "Customer"
+msgstr ""
+
+#: assets/admin/order-finder.js:734
+#: assets/admin/order-finder.js:953
+msgid "Company"
+msgstr ""
+
+#: assets/admin/order-finder.js:736
+msgid "Address"
+msgstr ""
+
+#: assets/admin/order-finder.js:800
+msgid "The value could not be copied. Select it and copy it by hand."
+msgstr ""
+
+#: assets/admin/order-finder.js:814
+msgid "Loading order details…"
+msgstr ""
+
+#: assets/admin/order-finder.js:819
+msgid "Order details loaded."
+msgstr ""
+
+#. translators: %s: WooCommerce order number.
+#: assets/admin/order-finder.js:874
+#, js-format
+msgid "Order #%s"
+msgstr ""
+
+#: assets/admin/order-finder.js:874
+msgid "Order Details"
+msgstr ""
+
+#: assets/admin/order-finder.js:879
+#: assets/admin/order-finder.js:1042
+msgid "Close"
+msgstr ""
+
+#: assets/admin/order-finder.js:894
+msgid "Summary"
+msgstr ""
+
+#: assets/admin/order-finder.js:900
+#: assets/admin/order-finder.js:1148
+#: assets/admin/order-finder.js:1207
+msgid "Status"
+msgstr ""
+
+#: assets/admin/order-finder.js:910
+msgid "Date"
+msgstr ""
+
+#: assets/admin/order-finder.js:917
+#: assets/admin/order-finder.js:1152
+#: assets/admin/order-finder.js:1215
+msgid "Total"
+msgstr ""
+
+#: assets/admin/order-finder.js:924
+msgid "Items"
+msgstr ""
+
+#: assets/admin/order-finder.js:931
+msgid "Payment"
+msgstr ""
+
+#: assets/admin/order-finder.js:940
+msgid "Customer & Contact"
+msgstr ""
+
+#: assets/admin/order-finder.js:968
+msgid "Phone number copied to clipboard."
+msgstr ""
+
+#: assets/admin/order-finder.js:969
+msgid "Copy phone"
+msgstr ""
+
+#: assets/admin/order-finder.js:983
+msgid "Email address copied to clipboard."
+msgstr ""
+
+#: assets/admin/order-finder.js:984
+msgid "Copy email"
+msgstr ""
+
+#: assets/admin/order-finder.js:992
+msgid "Addresses"
+msgstr ""
+
+#: assets/admin/order-finder.js:998
+msgid "Billing"
+msgstr ""
+
+#: assets/admin/order-finder.js:1005
+msgid "Shipping"
+msgstr ""
+
+#: assets/admin/order-finder.js:1014
+msgid "Shipment Tracking"
+msgstr ""
+
+#: assets/admin/order-finder.js:1020
+msgid "Carrier"
+msgstr ""
+
+#: assets/admin/order-finder.js:1028
+msgid "Tracking number copied to clipboard."
+msgstr ""
+
+#: assets/admin/order-finder.js:1029
+msgid "Copy tracking"
+msgstr ""
+
+#: assets/admin/order-finder.js:1046
+msgid "Open in WooCommerce"
+msgstr ""
+
+#. translators: %s: number of further tracking numbers on the order.
+#: assets/admin/order-finder.js:1086
+#, js-format
+msgid "+%s more"
+msgid_plural "+%s more"
+msgstr[0] ""
+msgstr[1] ""
+
+#: assets/admin/order-finder.js:1136
+#: assets/admin/order-finder.js:1169
+msgid "Order"
+msgstr ""
+
+#: assets/admin/order-finder.js:1140
+#: assets/admin/order-finder.js:1180
+msgid "Customer & Company"
+msgstr ""
+
+#: assets/admin/order-finder.js:1144
+#: assets/admin/order-finder.js:1190
+msgid "Masked Contact"
+msgstr ""
+
+#: assets/admin/order-finder.js:1156
+#: assets/admin/order-finder.js:1219
+msgid "Matched By"
+msgstr ""
+
+#: assets/admin/order-finder.js:1160
+msgid "Actions"
+msgstr ""
+
+#: assets/admin/order-finder.js:1227
+msgid "exact"
+msgstr ""
+
+#. translators: %s: WooCommerce order number.
+#: assets/admin/order-finder.js:1239
+#, js-format
+msgid "View details for order #%s"
+msgstr ""
+
+#: assets/admin/order-finder.js:1241
+msgid "Details"
+msgstr ""
+
+#: assets/admin/order-finder.js:1245
+msgid "Edit in WooCommerce"
+msgstr ""
+
+#: assets/admin/order-finder.js:1285
+msgid "Type at least 3 characters, or an order number."
+msgstr ""
+
+#: assets/admin/order-finder.js:1287
+msgid "No orders you can view on this page."
+msgstr ""
+
+#: assets/admin/order-finder.js:1287
+msgid "No matching orders found."
+msgstr ""
+
+#. translators: %s: number of matching orders shown on this page.
+#: assets/admin/order-finder.js:1302
+#, js-format
+msgid "Showing %s matching order."
+msgid_plural "Showing %s matching orders."
+msgstr[0] ""
+msgstr[1] ""
+
+#: assets/admin/order-finder.js:1303
+msgid "Only the most recent matches were scanned."
+msgstr ""
+
+#: assets/admin/order-finder.js:1365
+msgid "Searching orders…"
+msgstr ""
+
+#: assets/admin/order-finder.js:1399
+msgid "Unable to complete the order search."
+msgstr ""
+
+#: assets/admin/order-finder.js:1467
+msgid "Unable to load order details."
+msgstr ""
+
+#. translators: %s: number of existing orders remaining in background backfill.
+#: assets/admin/order-finder.js:1499
+#, js-format
+msgid "Background indexing is still running for %s existing order. Results may be incomplete until indexing finishes."
+msgid_plural "Background indexing is still running for %s existing orders. Results may be incomplete until indexing finishes."
+msgstr[0] ""
+msgstr[1] ""
+
+#: assets/admin/order-finder.js:1501
+msgid "Search Orders"
+msgstr ""
+
+#: assets/admin/order-finder.js:1510
+msgid "Search term"
+msgstr ""
+
+#: assets/admin/order-finder.js:1519
+msgid "Phone, email, name, company, address, tracking number, or order number…"
+msgstr ""
+
+#: assets/admin/order-finder.js:1525
+msgid "Searching…"
+msgstr ""
+
+#: assets/admin/order-finder.js:1525
+msgid "Search"
+msgstr ""
+
+#: assets/admin/order-finder.js:1530
+msgid "Clear"
+msgstr ""
+
+#: assets/admin/order-finder.js:1534
+msgid "Sensitive contact values are masked in search results. Open Details on an order to view or copy full contact fields."
+msgstr ""
+
+#: assets/admin/order-finder.js:1541
+msgid "Try again"
+msgstr ""
+
+#: assets/admin/order-finder.js:1546
+msgid "Scanned the 1,000 most recent matching orders. Narrow your search term to locate older orders."
+msgstr ""
+
+#: assets/admin/order-finder.js:1549
+msgid "Search by phone, email, name, company, address, tracking number, or order number."
+msgstr ""
+
+#: assets/admin/order-finder.js:1564
+msgid "Search results pagination"
+msgstr ""
+
+#: assets/admin/order-finder.js:1570
+msgid "Previous page"
+msgstr ""
+
+#: assets/admin/order-finder.js:1576
+msgid "Next page"
+msgstr ""
+
+#: assets/admin/order-finder.js:1601
+msgid "MHM Order Finder encountered an unexpected display error. Reload the page to try again."
+msgstr ""

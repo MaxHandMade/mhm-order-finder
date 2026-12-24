@@ -120,7 +120,7 @@
 .mhmof-row-actions {
 	display: flex;
 	flex-wrap: wrap;
-	gap: 6px;
+	gap: 6px 14px;
 	min-width: 135px;
 	overflow-wrap: normal;
 }
@@ -129,6 +129,11 @@
 	height: auto;
 	white-space: normal;
 	text-align: start;
+}
+
+/* Core sets the padding with .button.button-small, so two classes are needed. */
+.mhmof-row-actions .button-link.button-small {
+	padding-inline: 0;
 }
 
 .mhmof-pagination {
