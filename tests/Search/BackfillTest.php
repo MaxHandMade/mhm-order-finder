@@ -489,15 +489,28 @@ final class BackfillTest extends WP_UnitTestCase {
 	/**
 	 * Turns red if: cron goes back to one batch per five minutes - 42 hours for
 	 * 100,000 orders (measured 2026-12-24).
+	 *
+	 * One order past the first batch, because the run stops when its 20 seconds
+	 * are up: a busy CI machine did not get through 450 in that time.
 	 */
 	public function test_one_cron_run_handles_more_than_one_batch(): void {
-		$this->insert_orders_by_sql( 2 * Backfill::DEFAULT_BATCH_SIZE + 50 );
-		self::assertSame( 450, Backfill::pending_count() );
+		$this->insert_orders_by_sql( Backfill::DEFAULT_BATCH_SIZE + 1 );
+		self::assertSame( Backfill::DEFAULT_BATCH_SIZE + 1, Backfill::pending_count() );
 
 		Backfill::handle_cron();
 
 		self::assertSame( 0, Backfill::pending_count() );
 		self::assertTrue( Backfill::is_complete() );
+	}
+
+	/**
+	 * Turns red if: a run with time left stops before the index is complete.
+	 */
+	public function test_a_run_with_time_left_goes_on_until_nothing_is_pending(): void {
+		$this->insert_orders_by_sql( 2 * Backfill::DEFAULT_BATCH_SIZE + 50 );
+
+		self::assertSame( 450, Backfill::run_for( 600.0 ) );
+		self::assertSame( 0, Backfill::pending_count() );
 	}
 
 	/**
