@@ -359,13 +359,11 @@ final class ShadowIndex {
 		$placeholders = implode( ',', array_fill( 0, count( $keys ), '%s' ) );
 
 		if ( class_exists( OrderUtil::class ) && OrderUtil::custom_orders_table_usage_is_enabled() ) {
-			$table = $wpdb->prefix . 'wc_orders_meta';
-
 			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Read-back of just-written shadow rows; a cache would defeat the check.
 			$rows = $wpdb->get_results(
 				$wpdb->prepare(
-					// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare -- Table name from $wpdb->prefix; %s placeholders built from count($keys).
-					"SELECT meta_key, meta_value FROM {$table} WHERE order_id = %d AND meta_key IN ({$placeholders}) ORDER BY id",
+					// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare -- %s placeholders built from count($keys).
+					"SELECT meta_key, meta_value FROM {$wpdb->prefix}wc_orders_meta WHERE order_id = %d AND meta_key IN ({$placeholders}) ORDER BY id",
 					array_merge( array( $order_id ), $keys )
 				)
 			);

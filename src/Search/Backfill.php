@@ -377,29 +377,46 @@ final class Backfill {
 	}
 
 	/**
-	 * Shared FROM/WHERE for "orders without the current version marker".
+	 * Query the orders without the current version marker: how many there are,
+	 * or the newest IDs among them.
 	 *
-	 * @param int $below Only IDs below this one; 0 for all.
-	 * @return array{0: string, 1: list<int|string>, 2: string} SQL tail, its values, ID column.
+	 * Both questions are asked here so they always mean the same orders; a
+	 * count that disagreed with the list would keep the backfill running.
+	 *
+	 * @param int|null $limit Most IDs to return; null returns the count instead.
+	 * @param int      $below Only IDs below this one; 0 for all.
+	 * @return array<int, string> Empty when the query failed.
 	 */
-	private static function pending_sql( int $below = 0 ): array {
+	private static function query_pending( ?int $limit, int $below ): array {
 		global $wpdb;
 
-		$skip = $below > 0 ? ' AND %ID% < %d' : '';
-
 		if ( self::uses_hpos() ) {
-			$sql = "FROM {$wpdb->prefix}wc_orders o LEFT JOIN {$wpdb->prefix}wc_orders_meta m ON m.order_id = o.id AND m.meta_key = %s AND m.meta_value = %s WHERE o.type = 'shop_order' AND o.status NOT IN ('trash', 'auto-draft') AND m.id IS NULL" . $skip;
-			$id  = 'o.id';
+			$from = "FROM {$wpdb->prefix}wc_orders o LEFT JOIN {$wpdb->prefix}wc_orders_meta m ON m.order_id = o.id AND m.meta_key = %s AND m.meta_value = %s WHERE o.type = 'shop_order' AND o.status NOT IN ('trash', 'auto-draft') AND m.id IS NULL";
 		} else {
-			$sql = "FROM {$wpdb->posts} o LEFT JOIN {$wpdb->postmeta} m ON m.post_id = o.ID AND m.meta_key = %s AND m.meta_value = %s WHERE o.post_type = 'shop_order' AND o.post_status NOT IN ('trash', 'auto-draft') AND m.meta_id IS NULL" . $skip;
-			$id  = 'o.ID';
+			$from = "FROM {$wpdb->posts} o LEFT JOIN {$wpdb->postmeta} m ON m.post_id = o.id AND m.meta_key = %s AND m.meta_value = %s WHERE o.post_type = 'shop_order' AND o.post_status NOT IN ('trash', 'auto-draft') AND m.meta_id IS NULL";
 		}
 
-		return array(
-			str_replace( '%ID%', $id, $sql ),
-			array_merge( array( ShadowIndex::META_VERSION, ShadowIndex::INDEX_VERSION ), $below > 0 ? array( $below ) : array() ),
-			$id,
+		$args = array( ShadowIndex::META_VERSION, ShadowIndex::INDEX_VERSION );
+
+		if ( $below > 0 ) {
+			$from   = "{$from} AND o.id < %d";
+			$args[] = $below;
+		}
+
+		$sql = "SELECT COUNT(*) {$from}";
+
+		if ( null !== $limit ) {
+			$sql    = "SELECT o.id {$from} ORDER BY o.id DESC LIMIT %d";
+			$args[] = $limit;
+		}
+
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Live backfill progress and batched ID lookup.
+		$rows = $wpdb->get_col(
+			// phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- Built above from $wpdb identifiers and placeholders only.
+			$wpdb->prepare( $sql, $args )
 		);
+
+		return is_array( $rows ) ? $rows : array();
 	}
 
 	/**
@@ -412,22 +429,13 @@ final class Backfill {
 			return self::$request_count;
 		}
 
-		list( $tail, $args ) = self::pending_sql();
+		$rows = self::query_pending( null, 0 );
 
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Live backfill progress.
-		$count = $wpdb->get_var(
-			$wpdb->prepare(
-				// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare -- $tail is built in pending_sql() from $wpdb identifiers and %s/%d placeholders only.
-				"SELECT COUNT(*) {$tail}",
-				$args
-			)
-		);
-
-		if ( null === $count || '' !== $wpdb->last_error ) {
+		if ( ! isset( $rows[0] ) || '' !== $wpdb->last_error ) {
 			return null;
 		}
 
-		self::$request_count = (int) $count;
+		self::$request_count = (int) $rows[0];
 
 		return self::$request_count;
 	}
@@ -454,20 +462,7 @@ final class Backfill {
 	 * @return list<int>
 	 */
 	private static function select_pending_ids( int $limit, int $below ): array {
-		global $wpdb;
-
-		list( $tail, $args, $id ) = self::pending_sql( $below );
-
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Batched backfill ID lookup.
-		$rows = $wpdb->get_col(
-			$wpdb->prepare(
-				// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- $id and $tail come from pending_sql(): $wpdb identifiers and placeholders only.
-				"SELECT {$id} {$tail} ORDER BY {$id} DESC LIMIT %d",
-				array_merge( $args, array( $limit ) )
-			)
-		);
-
-		return array_values( array_map( 'intval', is_array( $rows ) ? $rows : array() ) );
+		return array_values( array_map( 'intval', self::query_pending( $limit, $below ) ) );
 	}
 
 	/**
