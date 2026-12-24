@@ -9,6 +9,7 @@ declare(strict_types=1);
 
 namespace MHMOrderFinder\Presentation;
 
+use MHMOrderFinder\Integration\AstProviders;
 use WC_Order;
 
 /**
@@ -139,10 +140,12 @@ final class OrderDetailPresenter {
 				continue;
 			}
 
+			// AST writes both keys on every row and leaves the unused one empty.
 			$provider = '';
 			if ( isset( $entry['tracking_provider'] ) && is_scalar( $entry['tracking_provider'] ) ) {
-				$provider = trim( (string) $entry['tracking_provider'] );
-			} elseif ( isset( $entry['custom_tracking_provider'] ) && is_scalar( $entry['custom_tracking_provider'] ) ) {
+				$provider = AstProviders::label( trim( (string) $entry['tracking_provider'] ) );
+			}
+			if ( '' === $provider && isset( $entry['custom_tracking_provider'] ) && is_scalar( $entry['custom_tracking_provider'] ) ) {
 				$provider = trim( (string) $entry['custom_tracking_provider'] );
 			}
 

@@ -445,9 +445,12 @@ final class ShippedSurfaceTest extends WP_UnitTestCase {
 		 * no runtime path are carved out in .distignore.
 		 *
 		 * 96 -> 95 on 2026-12-24: src/.gitkeep removed; src/ has long had files.
+		 *
+		 * 95 -> 96 on 2026-12-24: src/Integration/AstProviders.php (carrier names
+		 * from Advanced Shipment Tracking in the order drawer).
 		 */
 		self::assertCount(
-			95,
+			96,
 			self::$entries,
 			"The shipped surface changed. Run: php bin/build-release.php --list-shipped\n"
 			. "Decide whether each new entry belongs in a release before updating this count."
