@@ -4,41 +4,19 @@
 # the LAST match wins, like .gitignore. A leading "!" re-includes. A leading "/"
 # anchors to the plugin root; a bare name matches any path component.
 #
-# 🔴 ORDER IS LOAD-BEARING BELOW. The bare names in this first block match on
-# any path component, so "README.md" would also drop ui-core's README - and the
-# vendor negations further down would then hand it back. Everything that must
-# stay out of vendor/mhm/ui-core is therefore repeated explicitly AFTER the
-# negations. Moving a line across that boundary silently changes what ships.
+# 🔴 THE PLUGIN ROOT IS AN ALLOWLIST, like the dependency further down. It was a
+# ban list until 2026-12-24, when the browser tests added four files to the
+# root and all four shipped. A new file at the root now stays out until it is
+# named here.
 
-.git
-.github
-.gitignore
-.gitattributes
-.distignore
-bin
-tests
-composer.json
-composer.lock
-phpcs.xml
-phpunit.xml
-phpstan.neon
-phpstan-baseline.neon
-phpstan-level0.neon
-node_modules
-build
-src-react
-package.json
-package-lock.json
-webpack.config.js
-jest.config.js
-.phpunit.result.cache
-README.md
-.claude
-# Pencere kartı ve yerel ajan kuralları — geliştirme aracı, sevk paketinde işi yok.
-# `.claude` tek başına bunları KAPSAMAZ: depo kökünde ayrı dosyalardır.
-CLAUDE.md
-AGENTS.md
-GEMINI.md
+/*
+!/mhm-order-finder.php
+!/uninstall.php
+!/readme.txt
+!/src
+!/assets
+!/languages
+!/vendor
 
 # ─── vendor ──────────────────────────────────────────────────────────────────
 #
