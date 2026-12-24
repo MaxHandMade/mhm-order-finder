@@ -29,6 +29,24 @@ final class Backfill {
 	public const DEFAULT_BATCH_SIZE = 200;
 
 	/**
+	 * Seconds one cron run may index. One batch per five minutes meant 42 hours
+	 * for 100,000 orders (measured 2026-12-24).
+	 */
+	public const TIME_BUDGET = 20;
+
+	/**
+	 * Daily recount. OPTION_DONE is a record of the past: an importer or a
+	 * database copy adds orders without any WooCommerce hook.
+	 */
+	public const CHECK_HOOK = 'mhmorderfinder_index_check';
+
+	/**
+	 * Which order storage the index was built for: "hpos" or "legacy".
+	 * See follow_storage_switch().
+	 */
+	public const OPTION_STORAGE = 'mhmorderfinder_index_storage';
+
+	/**
 	 * Holds INDEX_VERSION once every order carries it. Without it every admin
 	 * page counted the whole order table twice, forever (Phase 1B audit, B11).
 	 * Cleared by activation, by a failed shadow write and by reset_progress().
@@ -59,6 +77,8 @@ final class Backfill {
 		// phpcs:ignore WordPress.WP.CronInterval.CronSchedulesInterval -- Temporary 5-minute backfill schedule; self-unschedules once the index is complete.
 		add_filter( 'cron_schedules', array( self::class, 'register_cron_schedule' ) );
 		add_action( self::CRON_HOOK, array( self::class, 'handle_cron' ) );
+		add_action( self::CHECK_HOOK, array( self::class, 'recheck' ) );
+		add_action( 'admin_init', array( self::class, 'follow_storage_switch' ), 5 );
 		add_action( 'admin_init', array( self::class, 'maybe_schedule_in_admin' ) );
 		add_action( 'admin_notices', array( self::class, 'render_notice' ) );
 	}
@@ -141,6 +161,12 @@ final class Backfill {
 			$order = wc_get_order( $order_id );
 
 			if ( ShadowIndex::is_indexable( $order ) ) {
+				// The table says this order has no marker. A persistent object
+				// cache may still say it has one, and write() would believe it.
+				// With HPOS data caching on, the forced read is served from
+				// that cache too, so the marker is dropped here as well.
+				$order->read_meta_data( true );
+				$order->delete_meta_data( ShadowIndex::META_VERSION );
 				ShadowIndex::write( $order );
 
 				if ( ShadowIndex::INDEX_VERSION === (string) $order->get_meta( ShadowIndex::META_VERSION, true, 'edit' ) ) {
@@ -159,9 +185,89 @@ final class Backfill {
 	}
 
 	/**
+	 * Run batches until the time is spent or nothing more can be written.
+	 *
+	 * Always at least one batch, so a slow server still advances. A batch is
+	 * started only if one as long as the last still fits: the budget is an
+	 * upper bound, not the moment the last batch begins.
+	 *
+	 * @param float $seconds Time budget.
+	 * @return int Orders written.
+	 */
+	public static function run_for( float $seconds ): int {
+		$started = microtime( true );
+		$total   = 0;
+
+		do {
+			$batch_started = microtime( true );
+			$written       = self::run_batch( self::DEFAULT_BATCH_SIZE );
+			$total        += $written;
+
+			// Thousands of loaded orders would otherwise stay in memory.
+			if ( wp_cache_supports( 'flush_runtime' ) ) {
+				wp_cache_flush_runtime();
+			}
+
+			$now  = microtime( true );
+			$fits = ( $now - $started ) + ( $now - $batch_started ) < $seconds;
+		} while ( $written > 0 && $fits );
+
+		return $total;
+	}
+
+	/**
+	 * Reopen the index when WooCommerce's authoritative order storage changed.
+	 *
+	 * With compatibility sync on, WooCommerce copies an order to the other
+	 * table before this plugin writes its shadow, so the copy carries the
+	 * shadow of the save BEFORE - under a valid marker. After the switch the
+	 * index looks complete and answers with the previous phone, name or address
+	 * (measured 2026-12-24). No timestamp tells which copies are behind, so
+	 * every order is checked again; write() rewrites only rows that differ.
+	 */
+	public static function follow_storage_switch(): void {
+		if ( ! class_exists( OrderUtil::class ) ) {
+			return;
+		}
+
+		$current = self::uses_hpos() ? 'hpos' : 'legacy';
+		$known   = (string) get_option( self::OPTION_STORAGE, '' );
+
+		if ( $current === $known ) {
+			return;
+		}
+
+		if ( '' === $known ) {
+			update_option( self::OPTION_STORAGE, $current, true );
+			return;
+		}
+
+		// The record moves only after the markers are gone, so a failed or
+		// interrupted reset is tried again on the next request.
+		if ( ! self::reopen_every_order() ) {
+			return;
+		}
+
+		update_option( self::OPTION_STORAGE, $current, true );
+		self::reset_progress();
+		self::schedule();
+	}
+
+	/**
+	 * Daily: forget "complete" and count again.
+	 */
+	public static function recheck(): void {
+		self::follow_storage_switch();
+		self::mark_incomplete();
+		self::schedule();
+	}
+
+	/**
 	 * Activation: orders edited while the plugin was off are indexed again.
 	 */
 	public static function on_activation(): void {
+		self::follow_storage_switch();
+
 		$since = get_option( self::OPTION_DEACTIVATED_AT );
 
 		if ( is_string( $since ) && '' !== $since && function_exists( 'wc_get_order' ) ) {
@@ -177,6 +283,7 @@ final class Backfill {
 	 */
 	public static function on_deactivation(): void {
 		self::unschedule();
+		wp_clear_scheduled_hook( self::CHECK_HOOK );
 		update_option( self::OPTION_DEACTIVATED_AT, gmdate( 'Y-m-d H:i:s' ), false );
 	}
 
@@ -199,10 +306,11 @@ final class Backfill {
 	}
 
 	/**
-	 * WP-Cron callback: process one batch and cancel itself once complete.
+	 * WP-Cron callback: index for TIME_BUDGET seconds, cancel itself once complete.
 	 */
 	public static function handle_cron(): void {
-		self::run_batch( self::DEFAULT_BATCH_SIZE );
+		self::follow_storage_switch();
+		self::run_for( (float) self::TIME_BUDGET );
 
 		if ( self::is_complete() ) {
 			self::unschedule();
@@ -210,11 +318,16 @@ final class Backfill {
 	}
 
 	/**
-	 * Schedule backfill from wp-admin if not already queued.
+	 * Schedule the daily check, and the backfill while orders remain, from
+	 * wp-admin: a network site or a restored database never ran activation.
 	 */
 	public static function maybe_schedule_in_admin(): void {
 		if ( ! current_user_can( 'manage_woocommerce' ) ) {
 			return;
+		}
+
+		if ( false === wp_next_scheduled( self::CHECK_HOOK ) ) {
+			wp_schedule_event( time() + DAY_IN_SECONDS, 'daily', self::CHECK_HOOK );
 		}
 
 		if ( false !== wp_next_scheduled( self::CRON_HOOK ) ) {
@@ -387,12 +500,23 @@ final class Backfill {
 			return;
 		}
 
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- One-off activation reconciliation.
-		$wpdb->query(
-			$wpdb->prepare(
-				"DELETE m FROM {$wpdb->postmeta} m INNER JOIN {$wpdb->posts} p ON p.ID = m.post_id WHERE m.meta_key = %s AND p.post_type = 'shop_order'",
-				ShadowIndex::META_VERSION
-			)
+		self::reopen_every_order();
+	}
+
+	/**
+	 * Remove every version marker from the authoritative storage.
+	 *
+	 * @return bool False when the query failed.
+	 */
+	private static function reopen_every_order(): bool {
+		global $wpdb;
+
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- One-off reset; run_batch() reads past the object cache.
+		return false !== $wpdb->delete(
+			self::uses_hpos() ? $wpdb->prefix . 'wc_orders_meta' : $wpdb->postmeta,
+			// phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key -- Plugin-owned marker rows, keyed on the indexed meta_key column.
+			array( 'meta_key' => ShadowIndex::META_VERSION ),
+			array( '%s' )
 		);
 	}
 

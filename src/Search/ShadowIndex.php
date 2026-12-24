@@ -227,10 +227,11 @@ final class ShadowIndex {
 			return;
 		}
 
-		if ( $changed ) {
-			$order->delete_meta_data( self::META_VERSION );
-			self::save_meta_silently( $order );
-		}
+		// Also when only the marker is missing: a cached copy of a removed row
+		// must leave the object first, or update_meta_data() below would reuse
+		// its id and update a row that no longer exists.
+		$order->delete_meta_data( self::META_VERSION );
+		self::save_meta_silently( $order );
 
 		if ( self::persisted_matches( (int) $order->get_id(), $single, $tracking ) ) {
 			$order->update_meta_data( self::META_VERSION, self::INDEX_VERSION );

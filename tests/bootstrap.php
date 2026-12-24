@@ -127,14 +127,20 @@ wp_roles();
  */
 update_option('woocommerce_default_country', 'TR:TR34');
 
+/*
+ * The HPOS tables exist in BOTH modes, created here and never inside a test.
+ * A legacy test that turns compatibility sync on would otherwise make
+ * WooCommerce create them mid-test, and CREATE TABLE commits the transaction
+ * the suite rolls back: the sync option and three orders leaked into later
+ * tests that way (measured 2026-12-24).
+ */
+$_sync = '\Automattic\WooCommerce\Internal\DataStores\Orders\DataSynchronizer';
+
+if (function_exists('wc_get_container') && class_exists($_sync)) {
+	wc_get_container()->get($_sync)->create_database_tables();
+}
+
 if ('1' === getenv('MHMORDERFINDER_HPOS')) {
-	$_sync = '\Automattic\WooCommerce\Internal\DataStores\Orders\DataSynchronizer';
-	$_ctrl = '\Automattic\WooCommerce\Internal\DataStores\Orders\CustomOrdersTableController';
-
-	if (function_exists('wc_get_container') && class_exists($_sync)) {
-		wc_get_container()->get($_sync)->create_database_tables();
-	}
-
 	update_option('woocommerce_custom_orders_table_enabled', 'yes');
 
 	/*

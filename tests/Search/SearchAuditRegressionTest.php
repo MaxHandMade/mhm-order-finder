@@ -285,12 +285,17 @@ final class SearchAuditRegressionTest extends WP_UnitTestCase {
 	public function test_a_complete_index_costs_an_admin_page_no_query(): void {
 		self::assertTrue( Backfill::is_complete() );
 
+		// The first admin visit records the storage and schedules the daily check, once.
+		Backfill::follow_storage_switch();
+		Backfill::maybe_schedule_in_admin();
+
 		// A new request starts with an empty per-request count.
 		( new ReflectionProperty( Backfill::class, 'request_count' ) )->setValue( null, null );
 
 		global $wpdb;
 		$before = $wpdb->num_queries;
 
+		Backfill::follow_storage_switch();
 		Backfill::maybe_schedule_in_admin();
 		ob_start();
 		Backfill::render_notice();
