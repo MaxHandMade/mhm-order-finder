@@ -11,6 +11,7 @@ namespace MHMOrderFinder\Tests\Admin;
 
 use MHMOrderFinder\Admin\AdminPage;
 use MHMOrderFinder\Search\Backfill;
+use MHMOrderFinder\Search\CompanyFieldNotice;
 use WP_UnitTestCase;
 
 final class AdminPageTest extends WP_UnitTestCase {
@@ -90,6 +91,22 @@ final class AdminPageTest extends WP_UnitTestCase {
 		do_action( 'load-woocommerce_page_' . AdminPage::MENU_SLUG );
 
 		self::assertFalse( has_action( 'admin_notices', array( Backfill::class, 'render_notice' ) ) );
+	}
+
+	/**
+	 * The company field is hidden by default, so almost every shop gets this
+	 * notice. On other screens it would interrupt work it has nothing to do with.
+	 */
+	public function test_the_company_field_notice_appears_only_on_this_screen(): void {
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
+		$this->register_under( 'woocommerce' );
+		$notice = array( CompanyFieldNotice::class, 'render' );
+
+		self::assertFalse( has_action( 'admin_notices', $notice ) );
+
+		do_action( 'load-woocommerce_page_' . AdminPage::MENU_SLUG );
+
+		self::assertNotFalse( has_action( 'admin_notices', $notice ) );
 	}
 
 	/**

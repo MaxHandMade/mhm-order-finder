@@ -11,6 +11,7 @@ namespace MHMOrderFinder\Admin;
 
 use MHMOrderFinder\Rest\OrderSearchController;
 use MHMOrderFinder\Search\Backfill;
+use MHMOrderFinder\Search\CompanyFieldNotice;
 use MHMOrderFinder\Search\SearchService;
 
 /**
@@ -60,15 +61,17 @@ final class AdminPage {
 		self::$hook_suffix = is_string( $hook_suffix ) ? $hook_suffix : '';
 
 		if ( '' !== self::$hook_suffix ) {
-			add_action( 'load-' . self::$hook_suffix, array( self::class, 'silence_indexing_notice' ) );
+			add_action( 'load-' . self::$hook_suffix, array( self::class, 'prepare_notices' ) );
 		}
 	}
 
 	/**
 	 * This screen reports indexing progress itself and keeps the figure current.
+	 * The company field notice concerns searching, so it appears only here.
 	 */
-	public static function silence_indexing_notice(): void {
+	public static function prepare_notices(): void {
 		remove_action( 'admin_notices', array( Backfill::class, 'render_notice' ) );
+		add_action( 'admin_notices', array( CompanyFieldNotice::class, 'render' ) );
 	}
 
 	/**
