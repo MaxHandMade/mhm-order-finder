@@ -140,15 +140,18 @@ if (function_exists('wc_get_container') && class_exists($_sync)) {
 	wc_get_container()->get($_sync)->create_database_tables();
 }
 
+/*
+ * Compatibility sync, chosen by MHMORDERFINDER_SYNC and off by default: most
+ * legs measure the two storage modes themselves, and sync makes every write pay
+ * for a second table. Two CI legs turn it on, because WooCommerce copies the
+ * order BEFORE this plugin writes its shadow and the copy can then be behind.
+ */
+$_sync_mode = '1' === getenv('MHMORDERFINDER_SYNC') ? 'yes' : 'no';
+update_option('woocommerce_custom_orders_table_data_sync_enabled', $_sync_mode);
+echo 'Order storage: hpos=' . ('1' === getenv('MHMORDERFINDER_HPOS') ? 'yes' : 'no') . " sync={$_sync_mode}\n";
+
 if ('1' === getenv('MHMORDERFINDER_HPOS')) {
 	update_option('woocommerce_custom_orders_table_enabled', 'yes');
-
-	/*
-	 * Sync stays off on purpose. The parity this plugin owes is between the two
-	 * storage modes, not between a mode and its mirror; leaving sync on would
-	 * also make every write pay for a second table.
-	 */
-	update_option('woocommerce_custom_orders_table_data_sync_enabled', 'no');
 
 	/*
 	 * No further nudging is needed, and that is worth writing down because the

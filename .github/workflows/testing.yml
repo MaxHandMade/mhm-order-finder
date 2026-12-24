@@ -135,15 +135,15 @@ jobs:
           test -z "$(git status --porcelain -- assets/admin)"
 
   phpunit:
-    name: phpunit (PHP ${{ matrix.php }}, WP ${{ matrix.wp }}, WC ${{ matrix.woocommerce }}, ${{ matrix.db_image }}, ${{ matrix.hpos == '1' && 'HPOS' || 'legacy' }}${{ matrix.os && format(', {0}', matrix.os) || '' }})
+    name: phpunit (PHP ${{ matrix.php }}, WP ${{ matrix.wp }}, WC ${{ matrix.woocommerce }}, ${{ matrix.db_image }}, ${{ matrix.hpos == '1' && 'HPOS' || 'legacy' }}${{ matrix.sync == '1' && ' + sync' || '' }}${{ matrix.os && format(', {0}', matrix.os) || '' }})
     runs-on: ${{ matrix.os || 'ubuntu-latest' }}
     strategy:
       fail-fast: false
       matrix:
         # Written out in full rather than as a cross product. The MySQL leg and
-        # the two HPOS legs are targeted combinations, not full extra dimensions,
+        # the HPOS and sync legs are targeted combinations, not full extra dimensions,
         # and `include` against a cross product has surprising merge rules - an
-        # explicit list says exactly which nine jobs run and nothing has to be
+        # explicit list says exactly which eleven jobs run and nothing has to be
         # inferred.
         #
         # PHP: 8.3 is the declared minimum, 8.5 the newest version supported
@@ -159,6 +159,12 @@ jobs:
         # corner without doubling the whole matrix. Every leg passes
         # MHMORDERFINDER_HPOS explicitly ('0' or '1') so StorageModeTest asserts
         # the requested mode on every job instead of skipping on legacy.
+        #
+        # Compatibility sync: two legs, one per authoritative storage, both on
+        # the all-current corner. WooCommerce copies the order to the second
+        # table before the plugin writes its shadow; without these legs that
+        # copy kept a customer's old phone and name after their data was erased
+        # (found 2026-12-24).
         #
         # MariaDB 10.11 matches the local stack, which is the floor we support
         # (10.6 lost community support on 2026-07-06). The single MySQL leg
@@ -177,6 +183,9 @@ jobs:
           # HPOS legs: the all-minimum and the all-current corner.
           - { php: '8.3', wp: '7.0.9',  woocommerce: '11.1.0', db_image: 'mariadb:10.11', db_ping: 'mariadb-admin', hpos: '1' }
           - { php: '8.5', wp: 'latest', woocommerce: '11.4.1', db_image: 'mariadb:10.11', db_ping: 'mariadb-admin', hpos: '1' }
+          # Compatibility sync legs, HPOS and legacy authoritative.
+          - { php: '8.5', wp: 'latest', woocommerce: '11.4.1', db_image: 'mariadb:10.11', db_ping: 'mariadb-admin', hpos: '1', sync: '1' }
+          - { php: '8.5', wp: 'latest', woocommerce: '11.4.1', db_image: 'mariadb:10.11', db_ping: 'mariadb-admin', sync: '1' }
           # MySQL 8.0 reached end of life on 2026-04-30; 8.4 is the LTS most hosts run; 9.7 LTS shipped 2026-04-21.
           - { php: '8.3', wp: 'latest', woocommerce: '11.4.1', db_image: 'mysql:8.4',     db_ping: 'mysqladmin' }
           # The ubuntu-26.04 row was removed 2026-11-10: ubuntu-latest now resolves
@@ -288,7 +297,7 @@ jobs:
           esac
 
       - name: Announce what this gate checks
-        run: echo "Gate:phpunit - contracts on PHP ${{ matrix.php }} + WordPress ${{ matrix.wp }} + WooCommerce ${{ matrix.woocommerce }} + ${{ matrix.db_image }} (${{ matrix.hpos == '1' && 'HPOS' || 'legacy' }})."
+        run: echo "Gate:phpunit - contracts on PHP ${{ matrix.php }} + WordPress ${{ matrix.wp }} + WooCommerce ${{ matrix.woocommerce }} + ${{ matrix.db_image }} (${{ matrix.hpos == '1' && 'HPOS' || 'legacy' }}, sync=${{ matrix.sync || '0' }})."
 
       - name: Run the suite
         working-directory: /tmp/wordpress/wp-content/plugins/mhm-order-finder
@@ -296,4 +305,5 @@ jobs:
           WP_TESTS_DIR: /tmp/wordpress-tests-lib
           WP_CORE_DIR: /tmp/wordpress
           MHMORDERFINDER_HPOS: ${{ matrix.hpos || '0' }}
+          MHMORDERFINDER_SYNC: ${{ matrix.sync || '0' }}
         run: composer run test

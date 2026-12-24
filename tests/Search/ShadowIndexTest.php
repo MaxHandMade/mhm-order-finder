@@ -9,6 +9,10 @@ declare(strict_types=1);
 
 namespace MHMOrderFinder\Tests\Search;
 
+use Automattic\WooCommerce\Utilities\OrderUtil;
+use MHMOrderFinder\Search\Backfill;
+use MHMOrderFinder\Search\MatchedOrder;
+use MHMOrderFinder\Search\SearchService;
 use MHMOrderFinder\Search\ShadowIndex;
 use WC_Order;
 use WP_UnitTestCase;
@@ -329,6 +333,114 @@ final class ShadowIndexTest extends WP_UnitTestCase {
 	 * Uninstalling removes ONLY this plugin's shadow meta keys and leaves the
 	 * WooCommerce order and customer fields completely intact.
 	 */
+	/**
+	 * A customer's erasure request, answered with WooCommerce's own eraser. The
+	 * plugin registers no eraser of its own, so its copies must go with the save.
+	 *
+	 * BOTH tables are read: with compatibility sync on, WooCommerce copies the
+	 * order to the other table before the shadow is rewritten.
+	 *
+	 * Turns red if: a normalized copy of the phone, name, company or address
+	 * outlives the erasure, in search or in either table.
+	 */
+	public function test_erasing_an_order_clears_its_shadow(): void {
+		global $wpdb;
+
+		$order = new WC_Order();
+		$order->set_billing_phone( '0532 123 45 67' );
+		$order->set_billing_company( 'Papatya Tekstil' );
+		$order->set_billing_first_name( 'Ayşe' );
+		$order->set_billing_last_name( 'Karadeniz' );
+		$order->set_billing_address_1( 'Lavanta Sokak 5' );
+		$order->set_billing_city( 'Bursa' );
+		$order->save();
+
+		$id = $order->get_id();
+		self::assertSame( array( $id ), self::found( '0532 123 45 67' ) );
+
+		\WC_Privacy_Erasers::remove_order_personal_data( wc_get_order( $id ) );
+
+		foreach ( array( '0532 123 45 67', 'Papatya', 'Karadeniz', 'Lavanta' ) as $term ) {
+			self::assertSame( array(), self::found( $term ), "Still found after erasure: {$term}" );
+		}
+
+		foreach ( array( "{$wpdb->prefix}wc_orders_meta" => 'order_id', $wpdb->postmeta => 'post_id' ) as $table => $column ) {
+			// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Table and column from the list above.
+			$values = implode( ' | ', $wpdb->get_col( $wpdb->prepare( "SELECT meta_value FROM {$table} WHERE {$column} = %d", $id ) ) );
+
+			foreach ( array( '5321234567', 'papatya', 'karadeniz', 'lavanta' ) as $trace ) {
+				self::assertStringNotContainsStringIgnoringCase( $trace, $values, "Left in {$table} after erasure." );
+			}
+		}
+	}
+
+	/**
+	 * Turns red if: with compatibility sync on, the second table keeps the
+	 * shadow of the save before. WooCommerce's own table check
+	 * (wp wc hpos verify_data) would report the order as different, too.
+	 */
+	public function test_with_sync_on_both_tables_carry_the_same_shadow(): void {
+		global $wpdb;
+
+		update_option( 'woocommerce_custom_orders_table_data_sync_enabled', 'yes' );
+
+		$order = new WC_Order();
+		$order->set_billing_phone( '0532 123 45 67' );
+		$order->update_meta_data( '_wc_shipment_tracking_items', array( array( 'tracking_number' => 'AAA111' ), array( 'tracking_number' => 'BBB222' ) ) );
+		$order->save();
+		$order->set_billing_phone( '0533 999 88 77' );
+		$order->save();
+
+		$hpos   = self::shadow_rows( "{$wpdb->prefix}wc_orders_meta", 'order_id', $order->get_id() );
+		$legacy = self::shadow_rows( $wpdb->postmeta, 'post_id', $order->get_id() );
+
+		self::assertContains( ShadowIndex::META_PHONE . '=+905339998877', $legacy );
+		self::assertSame( $legacy, $hpos );
+	}
+
+	/**
+	 * The backfill also reaches orders WooCommerce has not copied yet.
+	 *
+	 * Turns red if: shadow rows are written for an order the second table does
+	 * not have. WooCommerce adds its own copy later and every row is doubled.
+	 */
+	public function test_with_sync_on_an_order_not_copied_yet_gets_no_rows_there(): void {
+		if ( OrderUtil::custom_orders_table_usage_is_enabled() ) {
+			self::markTestSkipped( 'The plugin copies the shadow itself only while legacy storage is authoritative.' );
+		}
+
+		global $wpdb;
+
+		update_option( 'woocommerce_custom_orders_table_data_sync_enabled', 'no' );
+		$order = new WC_Order();
+		$order->set_billing_phone( '0532 123 45 67' );
+		$order->save();
+		$order->delete_meta_data( ShadowIndex::META_VERSION );
+		$order->save_meta_data();
+
+		update_option( 'woocommerce_custom_orders_table_data_sync_enabled', 'yes' );
+		self::assertSame( '0', $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$wpdb->prefix}wc_orders WHERE id = %d", $order->get_id() ) ) );
+		self::assertSame( 1, Backfill::run_batch( 10 ) );
+
+		self::assertSame( array(), self::shadow_rows( "{$wpdb->prefix}wc_orders_meta", 'order_id', $order->get_id() ) );
+	}
+
+	/** @return list<string> */
+	private static function shadow_rows( string $table, string $column, int $order_id ): array {
+		global $wpdb;
+
+		// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Table and column named by the tests above.
+		$rows = $wpdb->get_col( $wpdb->prepare( "SELECT CONCAT( meta_key, '=', meta_value ) FROM {$table} WHERE {$column} = %d AND meta_key LIKE %s", $order_id, $wpdb->esc_like( '_mhmorderfinder_' ) . '%' ) );
+		sort( $rows );
+
+		return $rows;
+	}
+
+	/** @return list<int> */
+	private static function found( string $term ): array {
+		return array_map( static fn( MatchedOrder $row ): int => $row->order_id(), ( new SearchService() )->search( $term )['rows'] );
+	}
+
 	public function test_uninstall_removes_shadow_meta_and_preserves_customer_data(): void {
 		$order = new WC_Order();
 		$order->set_billing_phone( '0532 123 45 67' );
