@@ -251,6 +251,140 @@ jobs:
           docker rm -f "$MHM_CI_DB" >/dev/null 2>&1 || true
           docker network rm "$MHM_CI_DB" >/dev/null 2>&1 || true
 
+  browser:
+    name: browser (WP ${{ matrix.wp }}, WC ${{ matrix.woocommerce }})
+    runs-on: ${{ vars.MHM_RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        # The all-minimum and the all-current corner, as in the phpunit job.
+        include:
+          - { wp: '7.0.9',  woocommerce: '11.1.0' }
+          - { wp: 'latest', woocommerce: '11.4.1' }
+
+    services:
+      db:
+        # Empty on our own runner: the "Start the database" step does it there.
+        image: ${{ !vars.MHM_RUNNER && 'mariadb:10.11' || '' }}
+        env:
+          MYSQL_ROOT_PASSWORD: root
+          MYSQL_DATABASE: e2e
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mariadb-admin ping -h localhost -uroot -proot"
+          --health-interval=5s
+          --health-timeout=3s
+          --health-retries=20
+
+    env:
+      # Jobs on our own runner run as root; WP-CLI refuses that without this.
+      WP_CLI_ALLOW_ROOT: '1'
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: shivammathur/setup-php@v2
+        if: ${{ runner.environment != 'self-hosted' }}
+        with:
+          php-version: '8.3'
+          coverage: none
+          tools: composer, wp-cli:3.0.1
+          extensions: mysqli, zip
+
+      # setup-php stalls on our own runner; its image ships PHP 8.1-8.5 and Composer.
+      - name: Select the preinstalled PHP (self-hosted runner)
+        if: ${{ runner.environment == 'self-hosted' }}
+        run: |
+          update-alternatives --set php "/usr/bin/php8.3"
+          php -r 'exit(PHP_MAJOR_VERSION . "." . PHP_MINOR_VERSION === "8.3" ? 0 : 1);'
+          composer --version
+
+      - name: Install the pinned WP-CLI (self-hosted runner)
+        if: ${{ runner.environment == 'self-hosted' }}
+        run: |
+          curl -fsSL -o /usr/local/bin/wp https://github.com/wp-cli/wp-cli/releases/download/v3.0.1/wp-cli-3.0.1.phar
+          chmod +x /usr/local/bin/wp
+          wp --version | grep -F "3.0.1"
+
+      # Same reasons as in the phpunit job: no `services:` in a containerised
+      # runner, and `--internal` keeps the runner's default route.
+      - name: Start the database (self-hosted runner)
+        if: ${{ runner.environment == 'self-hosted' }}
+        run: |
+          NAME="mhm-ci-e2e-${{ github.run_id }}-${{ github.run_attempt }}-${{ strategy.job-index }}"
+          echo "MHM_CI_DB=$NAME" >> "$GITHUB_ENV"
+          echo "MHM_DB_HOST=$NAME" >> "$GITHUB_ENV"
+          docker network create --internal "$NAME" >/dev/null
+          docker run -d --name "$NAME" --network "$NAME" --memory 1g -e MYSQL_ROOT_PASSWORD=root -e MYSQL_DATABASE=e2e \
+            --tmpfs /var/lib/mysql:rw mariadb:10.11 --skip-log-bin --performance-schema=OFF >/dev/null
+          docker network connect "$NAME" "$(hostname)"
+          # TCP ping: the image's init server answers a socket ping, then restarts.
+          for i in $(seq 1 90); do
+            docker exec "$NAME" mariadb-admin ping -h127.0.0.1 -P3306 -uroot -proot --silent 2>/dev/null && exit 0
+            sleep 2
+          done
+          docker logs --tail 30 "$NAME" >&2
+          echo "The database did not come up" >&2; exit 1
+
+      - name: Install dependencies
+        run: composer install --no-interaction --no-progress --prefer-dist
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+          cache: npm
+
+      - run: npm ci --no-audit --no-fund
+
+      - run: npx playwright install --with-deps chromium
+
+      - name: Announce what this gate checks
+        run: echo "Gate:browser - the release archive in a real browser. Search, drawer, keyboard, access, and no serious accessibility violation."
+
+      # The password is made up here and dies with the job.
+      - name: Install the release archive in a throwaway shop
+        run: |
+          php bin/build-release.php --output /tmp/mhmorderfinder-e2e.zip
+          read -r E2E_PASSWORD < <(openssl rand -hex 16)
+          echo "::add-mask::$E2E_PASSWORD"
+          echo "E2E_PASSWORD=$E2E_PASSWORD" >> "$GITHUB_ENV"
+          export E2E_PASSWORD E2E_DB_HOST="${MHM_DB_HOST:-127.0.0.1}:3306"
+          bash e2e/setup.sh /tmp/mhmorderfinder-e2e.zip ${{ matrix.wp }} ${{ matrix.woocommerce }}
+
+      # A leg that silently got other versions would stay green while the claim
+      # went untested. "latest" is whatever setup.sh printed.
+      - name: Verify the versions that landed
+        run: |
+          site=/tmp/mhmorderfinder-e2e-8899
+          wp_got=$(sed -n "s/^\$wp_version[[:space:]]*=[[:space:]]*'\([^']*\)'.*/\1/p" "$site/wp-includes/version.php")
+          wc_got=$(grep -m1 "^ \* Version:" "$site/wp-content/plugins/woocommerce/woocommerce.php" | awk '{print $3}')
+          echo "WordPress $wp_got, WooCommerce $wc_got"
+          test "$wc_got" = "${{ matrix.woocommerce }}"
+          [ "${{ matrix.wp }}" = latest ] || test "$wp_got" = "${{ matrix.wp }}"
+
+      - run: npm run test:browser
+
+      - uses: actions/upload-artifact@v7
+        if: ${{ failure() }}
+        with:
+          name: browser-${{ strategy.job-index }}
+          path: test-results/**/*.png
+          if-no-files-found: ignore
+
+      - name: Stop the shop
+        if: ${{ always() }}
+        run: kill "$(cat /tmp/mhmorderfinder-e2e-8899.pid)" 2>/dev/null || true
+
+      - name: Stop the database (self-hosted runner)
+        if: ${{ always() && runner.environment == 'self-hosted' }}
+        run: |
+          [ -n "${MHM_CI_DB:-}" ] || exit 0
+          docker network disconnect "$MHM_CI_DB" "$(hostname)" >/dev/null 2>&1 || true
+          docker rm -f "$MHM_CI_DB" >/dev/null 2>&1 || true
+          docker network rm "$MHM_CI_DB" >/dev/null 2>&1 || true
+
   admin-ui:
     name: admin-ui (Jest + committed bundle)
     runs-on: ${{ vars.MHM_RUNNER || 'ubuntu-latest' }}
