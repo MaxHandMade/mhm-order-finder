@@ -27,15 +27,25 @@ permissions:
 jobs:
   phpcs:
     name: phpcs (WPCS)
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.MHM_RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
 
       - uses: shivammathur/setup-php@v2
+        if: ${{ runner.environment != 'self-hosted' }}
         with:
           php-version: '8.3'
           coverage: none
           tools: composer
+
+      # setup-php stalls on our own runner; its image ships PHP 8.1-8.5 and Composer.
+      - name: Select the preinstalled PHP (self-hosted runner)
+        if: ${{ runner.environment == 'self-hosted' }}
+        run: |
+          update-alternatives --set php "/usr/bin/php8.3"
+          php -r 'exit(PHP_MAJOR_VERSION . "." . PHP_MINOR_VERSION === "8.3" ? 0 : 1);'
+          composer --version
 
       - name: Install dependencies
         run: composer install --no-interaction --no-progress --prefer-dist
@@ -69,15 +79,25 @@ jobs:
 
   phpstan:
     name: phpstan (level 0 + full)
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.MHM_RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
 
       - uses: shivammathur/setup-php@v2
+        if: ${{ runner.environment != 'self-hosted' }}
         with:
           php-version: '8.3'
           coverage: none
           tools: composer
+
+      # setup-php stalls on our own runner; its image ships PHP 8.1-8.5 and Composer.
+      - name: Select the preinstalled PHP (self-hosted runner)
+        if: ${{ runner.environment == 'self-hosted' }}
+        run: |
+          update-alternatives --set php "/usr/bin/php8.3"
+          php -r 'exit(PHP_MAJOR_VERSION . "." . PHP_MINOR_VERSION === "8.3" ? 0 : 1);'
+          composer --version
 
       - name: Install dependencies
         run: composer install --no-interaction --no-progress --prefer-dist
@@ -93,36 +113,66 @@ jobs:
 
   i18n:
     name: i18n (source, .po and compiled files agree)
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.MHM_RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
 
       # WP-CLI's own extractor is what the check compares against, so its
       # version is pinned: a new release may word a comment differently.
       - uses: shivammathur/setup-php@v2
+        if: ${{ runner.environment != 'self-hosted' }}
         with:
           php-version: '8.3'
           coverage: none
           tools: composer, wp-cli:3.0.1
 
+      # setup-php stalls on our own runner; its image ships PHP 8.1-8.5 and Composer.
+      - name: Select the preinstalled PHP (self-hosted runner)
+        if: ${{ runner.environment == 'self-hosted' }}
+        run: |
+          update-alternatives --set php "/usr/bin/php8.3"
+          php -r 'exit(PHP_MAJOR_VERSION . "." . PHP_MINOR_VERSION === "8.3" ? 0 : 1);'
+          composer --version
+
+      - name: Install the pinned WP-CLI (self-hosted runner)
+        if: ${{ runner.environment == 'self-hosted' }}
+        run: |
+          curl -fsSL -o /usr/local/bin/wp https://github.com/wp-cli/wp-cli/releases/download/v3.0.1/wp-cli-3.0.1.phar
+          chmod +x /usr/local/bin/wp
+          wp --allow-root --version | grep -F "3.0.1"
+
       - name: Announce what this gate checks
         run: echo "Gate:i18n - every source string is in the template, translated, and compiled into .mo, .l10n.php and .json."
 
       - run: composer run check:i18n
+        env:
+          # Jobs on our own runner run as root; WP-CLI refuses that without this.
+          WP_CLI_ALLOW_ROOT: '1'
 
   admin-ui:
     name: admin-ui (Jest + committed bundle)
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.MHM_RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
 
       # The bundle compiles ui-core components from vendor/, and the build ends
       # with a PHP script.
       - uses: shivammathur/setup-php@v2
+        if: ${{ runner.environment != 'self-hosted' }}
         with:
           php-version: '8.3'
           coverage: none
           tools: composer
+
+      # setup-php stalls on our own runner; its image ships PHP 8.1-8.5 and Composer.
+      - name: Select the preinstalled PHP (self-hosted runner)
+        if: ${{ runner.environment == 'self-hosted' }}
+        run: |
+          update-alternatives --set php "/usr/bin/php8.3"
+          php -r 'exit(PHP_MAJOR_VERSION . "." . PHP_MINOR_VERSION === "8.3" ? 0 : 1);'
+          composer --version
 
       - uses: actions/setup-node@v7
         with:
@@ -155,7 +205,8 @@ jobs:
 
   phpunit:
     name: phpunit (PHP ${{ matrix.php }}, WP ${{ matrix.wp }}, WC ${{ matrix.woocommerce }}, ${{ matrix.db_image }}, ${{ matrix.hpos == '1' && 'HPOS' || 'legacy' }}${{ matrix.sync == '1' && ' + sync' || '' }}${{ matrix.os && format(', {0}', matrix.os) || '' }})
-    runs-on: ${{ matrix.os || 'ubuntu-latest' }}
+    runs-on: ${{ matrix.os || vars.MHM_RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
@@ -213,7 +264,8 @@ jobs:
 
     services:
       db:
-        image: ${{ matrix.db_image }}
+        # Empty on our own runner: the "Start the database" step does it there.
+        image: ${{ !vars.MHM_RUNNER && matrix.db_image || '' }}
         env:
           MYSQL_ROOT_PASSWORD: root
         ports:
@@ -228,11 +280,43 @@ jobs:
       - uses: actions/checkout@v7
 
       - uses: shivammathur/setup-php@v2
+        if: ${{ runner.environment != 'self-hosted' }}
         with:
           php-version: ${{ matrix.php }}
           coverage: none
           tools: composer
           extensions: mysqli
+
+      # setup-php stalls on our own runner; its image ships PHP 8.1-8.5 and Composer.
+      - name: Select the preinstalled PHP (self-hosted runner)
+        if: ${{ runner.environment == 'self-hosted' }}
+        run: |
+          update-alternatives --set php "/usr/bin/php${{ matrix.php }}"
+          php -r 'exit(PHP_MAJOR_VERSION . "." . PHP_MINOR_VERSION === "${{ matrix.php }}" ? 0 : 1);'
+          composer --version
+
+      # A runner inside a container cannot start `services:`, so the job starts its
+      # own database on its own network. `--internal` is required: without it Docker
+      # moves the runner's default route to this network (mhm-ci-runner README).
+      - name: Start the database (self-hosted runner)
+        if: ${{ runner.environment == 'self-hosted' }}
+        run: |
+          # /tmp survives between jobs here; a leftover core or test library would be reused.
+          rm -rf /tmp/wordpress /tmp/wordpress-tests-lib /tmp/wordpress.tar.gz /tmp/woocommerce.zip /tmp/wp-latest.json
+          NAME="mhm-ci-db-${{ github.run_id }}-${{ github.run_attempt }}-${{ strategy.job-index }}"
+          echo "MHM_CI_DB=$NAME" >> "$GITHUB_ENV"
+          echo "MHM_DB_HOST=$NAME" >> "$GITHUB_ENV"
+          docker network create --internal "$NAME" >/dev/null
+          docker run -d --name "$NAME" --network "$NAME" --memory 1g -e MYSQL_ROOT_PASSWORD=root \
+            --tmpfs /var/lib/mysql:rw ${{ matrix.db_image }} --skip-log-bin --performance-schema=OFF >/dev/null
+          docker network connect "$NAME" "$(hostname)"
+          # TCP ping: the image's init server answers a socket ping, then restarts.
+          for i in $(seq 1 90); do
+            docker exec "$NAME" ${{ matrix.db_ping }} ping -h127.0.0.1 -P3306 -uroot -proot --silent 2>/dev/null && exit 0
+            sleep 2
+          done
+          docker logs --tail 30 "$NAME" >&2
+          echo "The database did not come up" >&2; exit 1
 
       - name: Install dependencies
         run: composer install --no-interaction --no-progress --prefer-dist
@@ -244,10 +328,11 @@ jobs:
       # two steps later with a missing functions.php - a silent failure wearing
       # a green tick.
       - name: Install subversion
+        if: ${{ runner.environment != 'self-hosted' }}
         run: sudo apt-get update && sudo apt-get install -y subversion
 
       - name: Install the WordPress test suite
-        run: bash bin/install-wp-tests.sh wordpress_test root root 127.0.0.1:3306 ${{ matrix.wp }}
+        run: bash bin/install-wp-tests.sh wordpress_test root root "${MHM_DB_HOST:-127.0.0.1}:3306" ${{ matrix.wp }}
 
       # The step above can print errors and still exit 0. Assert the artefact it
       # was supposed to produce actually exists, rather than trusting its code.
@@ -308,7 +393,7 @@ jobs:
       # same failure mode the WooCommerce version check above guards against.
       - name: Verify the database engine that started
         run: |
-          got=$(mysql -h 127.0.0.1 -P 3306 -uroot -proot -N -B -e "SELECT VERSION();")
+          got=$(mysql -h "${MHM_DB_HOST:-127.0.0.1}" -P 3306 -uroot -proot -N -B -e "SELECT VERSION();")
           echo "requested=${{ matrix.db_image }} got=$got"
           case "${{ matrix.db_image }}" in
             mariadb:*) echo "$got" | grep -qi mariadb ;;
@@ -323,6 +408,16 @@ jobs:
         env:
           WP_TESTS_DIR: /tmp/wordpress-tests-lib
           WP_CORE_DIR: /tmp/wordpress
+          # Composer's 300 s script limit must not cut the suite on a busy machine.
+          COMPOSER_PROCESS_TIMEOUT: 0
           MHMORDERFINDER_HPOS: ${{ matrix.hpos || '0' }}
           MHMORDERFINDER_SYNC: ${{ matrix.sync || '0' }}
         run: composer run test
+
+      - name: Stop the database (self-hosted runner)
+        if: ${{ always() && runner.environment == 'self-hosted' }}
+        run: |
+          [ -n "${MHM_CI_DB:-}" ] || exit 0
+          docker network disconnect "$MHM_CI_DB" "$(hostname)" >/dev/null 2>&1 || true
+          docker rm -f "$MHM_CI_DB" >/dev/null 2>&1 || true
+          docker network rm "$MHM_CI_DB" >/dev/null 2>&1 || true
