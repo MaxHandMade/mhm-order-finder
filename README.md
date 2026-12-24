@@ -1,27 +1,49 @@
+![MHM Order Finder – Admin Order Search for WooCommerce](.wordpress-org/banner-1544x500.png)
+
 # MHM Order Finder – Admin Order Search for WooCommerce
 
-Find a WooCommerce order without its order number - by phone, email, name,
-company, address or tracking number.
+A customer calls about an order and does not know the order number. Type what
+they do know, and MHM Order Finder shows the order and which detail matched.
 
-It never changes an order's details, leaves the WooCommerce Orders screen as it
-is and sends nothing to an outside service.
+![Searching for "yılmaz" lists three orders with masked contact details](.wordpress-org/screenshot-1.png)
 
-| Searched field | Notes |
+## What you can search by
+
+| Detail | How it matches |
 |---|---|
-| Order number | |
-| Billing phone | formatting and country code are normalised |
-| Billing email | |
-| Billing name | partial match |
-| Billing company | partial match |
-| Billing address and town or city | partial match |
-| Tracking number | Advanced Shipment Tracking 4.0.2 or later |
+| Phone | the whole billing number, however it is written: `0532 123 45 67` and `+90 532 1234567` find the same order |
+| Email | the whole billing address |
+| Name, company, address, town or city | any part from 3 characters, words in any order; `yilmaz` finds `Yılmaz` |
+| Tracking number | the whole number, with [Advanced Shipment Tracking](https://wordpress.org/plugins/woo-advanced-shipment-tracking/) 4.0.2 or later |
+| Order number | WooCommerce's own number for the order |
 
-Requires WordPress 7.0, WooCommerce 11.1 and PHP 8.3. High-Performance Order
-Storage and the legacy order tables behave the same.
+## Your customers' data
 
-## Building the admin screen
+- The result list masks phone numbers, email addresses and tracking numbers.
+  Full details appear only when you open an order.
+- Only users who may edit orders can open the screen, and each order is checked
+  against the user's own permission to read it.
+- The plugin makes no external requests, and the search term is never in the URL.
+- It keeps a simplified copy of the searchable details in your own database.
+  Uninstalling the plugin deletes the copy; your orders stay.
 
-The React source is in `src-react`, the built files are in `assets/admin`.
+It never changes an order's details and leaves the WooCommerce Orders screen as
+it is. English and Turkish are included.
+
+## Requirements
+
+WordPress 7.0, WooCommerce 11.1 and PHP 8.3, or newer. It works with
+High-Performance Order Storage (HPOS), the older order storage and compatibility
+mode.
+
+[readme.txt](readme.txt) answers common questions, such as how long existing
+orders take to become searchable.
+
+## Building from source
+
+A plain download of this repository does not run as a plugin: the PHP
+dependencies in `vendor/` are not committed. The admin screen's React source is
+in `src-react`, and its built files in `assets/admin` are committed.
 
 ```bash
 composer install
@@ -29,30 +51,32 @@ npm ci
 npm run build
 ```
 
-## Gates
+## Checks
 
-Local and CI run the same commands:
-
-```bash
-composer run phpcs       # WordPress Coding Standards
-composer run phpstan:0   # level 0, no baseline
-composer run phpstan     # level 5, baseline allowed
-composer run test        # PHPUnit
-composer run gates       # all of the above, in CI order
-```
-
-One gate is not part of `gates`, because it needs a throwaway WordPress with
-the Plugin Check plugin active. It builds the ZIP, or checks the one you give:
+Run these before you open a pull request. CI runs them too.
 
 ```bash
-composer run check:plugin-check -- --wp=/path/to/wordpress [--zip=/path/to/archive.zip]
+composer run gates   # coding standards, static analysis, translations, PHPUnit
+npm test             # Jest, for the admin screen
 ```
 
-The PHPUnit suite needs the WordPress test library:
+PHPUnit needs the WordPress test library and a MySQL or MariaDB server:
 
 ```bash
 bash bin/install-wp-tests.sh wordpress_test root root 127.0.0.1:3306 latest
 ```
+
+Two more checks need a throwaway WordPress:
+
+- **Plugin Check**, WordPress.org's own tool, on the release archive:
+  `composer run check:plugin-check -- --wp=/path/to/wordpress`
+- **Browser tests**: `e2e/setup.sh` builds a shop from a release archive, then
+  `npm run test:browser` runs against it. The options are at the top of the script.
+
+## Reporting a problem
+
+Open an [issue](https://github.com/MaxHandMade/mhm-order-finder/issues) with your
+WordPress, WooCommerce and PHP versions. Leave out real customer details.
 
 ## Licence
 
