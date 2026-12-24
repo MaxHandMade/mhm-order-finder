@@ -209,6 +209,7 @@ function mhmorderfinder_bootstrap(): void {
 	\MHMOrderFinder\Search\CompanyFieldNotice::hook();
 	\MHMOrderFinder\Rest\OrderSearchController::hook();
 	\MHMOrderFinder\Admin\AdminPage::hook();
+	\MHMOrderFinder\Admin\PrivacyPolicy::hook();
 }
 add_action( 'plugins_loaded', 'mhmorderfinder_bootstrap' );
 register_activation_hook( MHMORDERFINDER_PLUGIN_FILE, array( \MHMOrderFinder\Search\Backfill::class, 'on_activation' ) );

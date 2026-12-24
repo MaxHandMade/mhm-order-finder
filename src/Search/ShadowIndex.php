@@ -236,6 +236,7 @@ final class ShadowIndex {
 		if ( self::persisted_matches( (int) $order->get_id(), $single, $tracking ) ) {
 			$order->update_meta_data( self::META_VERSION, self::INDEX_VERSION );
 			self::save_meta_silently( $order );
+			self::refresh_synced_copy( (int) $order->get_id() );
 
 			return;
 		}
@@ -247,7 +248,53 @@ final class ShadowIndex {
 		 * there (Fable round, 2026-12-19).
 		 */
 		self::delete_version_row( (int) $order->get_id() );
+		self::refresh_synced_copy( (int) $order->get_id() );
 		Backfill::mark_incomplete();
+	}
+
+	/**
+	 * Bring the shadow in the HPOS tables up to date while legacy storage is
+	 * authoritative and compatibility sync is on.
+	 *
+	 * WooCommerce copies the order there before this class rewrites the shadow,
+	 * so that copy kept the PREVIOUS phone, name, company and address - also
+	 * after a customer's data was erased (measured 2026-12-24). In the other
+	 * direction WooCommerce copies each meta change itself.
+	 *
+	 * Old rows go first: if the second statement fails, nothing personal stays
+	 * behind. New rows are added only for an order WooCommerce has already
+	 * copied; it would add its own set later and every row would be doubled.
+	 */
+	private static function refresh_synced_copy( int $order_id ): void {
+		global $wpdb;
+
+		if (
+			$order_id <= 0
+			|| 'yes' !== get_option( 'woocommerce_custom_orders_table_data_sync_enabled' )
+			|| ! class_exists( OrderUtil::class )
+			|| OrderUtil::custom_orders_table_usage_is_enabled()
+		) {
+			return;
+		}
+
+		$ours = $wpdb->esc_like( '_mhmorderfinder_' ) . '%';
+
+		// phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Plugin-owned rows in the table WooCommerce is not reading from; no API writes to it and nothing caches it.
+		$wpdb->query(
+			$wpdb->prepare(
+				"DELETE FROM {$wpdb->prefix}wc_orders_meta WHERE order_id = %d AND meta_key LIKE %s",
+				$order_id,
+				$ours
+			)
+		);
+		$wpdb->query(
+			$wpdb->prepare(
+				"INSERT INTO {$wpdb->prefix}wc_orders_meta ( order_id, meta_key, meta_value ) SELECT m.post_id, m.meta_key, m.meta_value FROM {$wpdb->postmeta} m INNER JOIN {$wpdb->prefix}wc_orders o ON o.id = m.post_id WHERE m.post_id = %d AND m.meta_key LIKE %s",
+				$order_id,
+				$ours
+			)
+		);
+		// phpcs:enable
 	}
 
 	private static function delete_version_row( int $order_id ): void {
