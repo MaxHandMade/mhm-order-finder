@@ -16,11 +16,11 @@ use MHMUiCore\Seam\SlotRegistry;
 use RuntimeException;
 
 /**
- * Holds the seven built-in Lite 1.0 fields in contract priority order and
+ * Holds the seven built-in fields in contract priority order and
  * opens Seam::SLOT_SEARCH_FIELDS with fail-closed visibility enforcement
  * (Decision 07, Option 2A).
  *
- * When no add-on fills the slot, fields() returns the exact seven Lite fields
+ * When no add-on fills the slot, fields() returns the exact seven built-in fields
  * unchanged. Any externally registered field MUST declare non-DENY visibility
  * and supply its own candidate finder callable.
  */

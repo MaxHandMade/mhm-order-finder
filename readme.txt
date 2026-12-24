@@ -14,20 +14,20 @@ Find a WooCommerce order without its order number: by phone, email, name, compan
 
 A customer calls about an order and does not know the order number. Type what they do know. **MHM Order Finder** searches your orders by phone number, email address, name, company, address or shipment tracking number, and shows which detail matched.
 
-The screen is under **WooCommerce → MHM Order Finder**. It only reads orders. It never changes them, and it leaves the WooCommerce Orders screen as it is.
+The screen is under **WooCommerce → MHM Order Finder**. It never changes an order's details, and it leaves the WooCommerce Orders screen as it is.
 
 = What you can search by =
 
-* **Phone number:** the whole billing number, with or without spaces, country code or leading zero. `0532 123 45 67` and `+90 532 1234567` find the same order. A number without a country code is read as a number in your store's country.
+* **Phone number:** the whole billing number, not just its last digits, with or without spaces, country code or leading zero. `0532 123 45 67` and `+90 532 1234567` find the same order. A number without a country code is read as a number in your store's country.
 * **Email address:** the whole billing address.
-* **Name, company, billing address and city:** any part of it, from 3 characters. Upper and lower case do not matter, and neither do Turkish letters: `yilmaz` finds `Yılmaz`.
+* **Name, company, billing address and town or city:** any part of it, from 3 characters, with the words in any order. Upper and lower case do not matter, and neither do Turkish letters: `yilmaz` finds `Yılmaz`.
 * **Shipment tracking number:** the whole number, for orders tracked with Advanced Shipment Tracking for WooCommerce 4.0.2 or newer.
 * **Order number:** the order's own number in WooCommerce.
 
 = What your staff see =
 
 * The result list shows phone numbers, email addresses and tracking numbers masked. When an address matches, the list says so without showing it.
-* **Details** opens one order with the full contact details and buttons to copy them. **Open in WooCommerce** takes you to the order.
+* **Details** opens one order with the full contact details and buttons to copy them. **Open in WooCommerce** opens the order in a new tab.
 * Only users who may edit orders can open the screen, and each order is checked against the user's own permission to read it.
 * The whole screen works from the keyboard.
 
@@ -67,6 +67,10 @@ One search looks at the 1,000 most recent matching orders. If more match, the sc
 = Which tracking plugins are supported? =
 
 Advanced Shipment Tracking for WooCommerce, version 4.0.2 or newer. Without it, everything else works.
+
+= Can I search by province, postcode or shipping address? =
+
+No. The address search covers the street and the town or city of the billing address. Whole provinces would match too many orders to help you find one.
 
 = I use a plugin that gives orders their own numbers. Can I search by those? =
 

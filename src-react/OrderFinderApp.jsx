@@ -24,12 +24,15 @@ const FIRST_PAGE = [ null ];
  */
 function describeEmptyPage( { cursors, nextCursor, tooShort } ) {
 	if ( tooShort ) {
-		return __( 'Type at least 3 characters, or an order number.', 'mhm-order-finder' );
+		return __( 'Type at least 3 letters or digits, or an order number.', 'mhm-order-finder' );
 	}
 
 	return cursors.length > 1 || nextCursor
 		? __( 'No orders you can view on this page.', 'mhm-order-finder' )
-		: __( 'No matching orders found.', 'mhm-order-finder' );
+		: __(
+				'No matching orders found. Type the whole phone number, email address or tracking number, or any part of a name, company or address.',
+				'mhm-order-finder'
+		  );
 }
 
 /**
@@ -199,6 +202,11 @@ export default function OrderFinderApp( { config = {} } ) {
 			runSearch( term, FIRST_PAGE );
 		}, DEBOUNCE_MS );
 	}, [ term, cancelSearch, runSearch ] );
+
+	// Searching is all this screen does, so typing works at once.
+	useEffect( () => {
+		inputRef.current.focus();
+	}, [] );
 
 	// Cancel the pending timer and in-flight requests on unmount.
 	useEffect( () => {

@@ -3,6 +3,7 @@ import { __, sprintf } from '@wordpress/i18n';
 import StatusBadge from '../vendor/mhm/ui-core/src-react/components/StatusBadge';
 import formatCount from './formatCount';
 import InlineNotice from './InlineNotice';
+import OrderLink from './OrderLink';
 import { statusToTone } from './statusTone';
 
 const FOCUSABLE = 'a[href], button:not([disabled])';
@@ -343,12 +344,10 @@ export default function OrderDetailDrawer( {
 						{ __( 'Close', 'mhm-order-finder' ) }
 					</button>
 					{ detail && detail.edit_url && (
-						<a
+						<OrderLink
 							className="button button-primary"
 							href={ detail.edit_url }
-						>
-							{ __( 'Open in WooCommerce', 'mhm-order-finder' ) }
-						</a>
+						/>
 					) }
 				</footer>
 			</div>

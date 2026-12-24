@@ -160,7 +160,7 @@ describe( 'pagination', () => {
 		await search( 'customer' );
 		await click( 'Next page' );
 
-		expect( screen.queryByText( 'No matching orders found.' ) ).toBeNull();
+		expect( screen.queryByText( /^No matching orders found/ ) ).toBeNull();
 		await click( 'Previous page' );
 		expect( screen.getByText( '#1' ) ).toBeInTheDocument();
 	} );
@@ -329,8 +329,8 @@ describe( 'messages', () => {
 		render( <OrderFinderApp config={ { backfillPending: 500 } } /> );
 		await search( 'ab' );
 
-		expect( screen.queryByText( 'No matching orders found.' ) ).toBeNull();
-		expect( screen.getAllByText( /at least 3 characters/ ).length ).toBeGreaterThan( 0 );
+		expect( screen.queryByText( /^No matching orders found/ ) ).toBeNull();
+		expect( screen.getAllByText( /at least 3 letters or digits/ ).length ).toBeGreaterThan( 0 );
 		expect( screen.getByText( /500 existing orders/ ) ).toBeInTheDocument();
 	} );
 

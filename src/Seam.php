@@ -1,6 +1,6 @@
 <?php
 /**
- * The seam between this free plugin and a paid add-on.
+ * The seam between this plugin and its add-ons.
  *
  * @package MHMOrderFinder
  */
@@ -17,27 +17,21 @@ use RuntimeException;
  *
  * WHAT A SLOT IS, AND WHAT IT IS NOT
  *
- * A slot is somewhere a Pro add-on ADDS. It is never somewhere Lite withholds.
+ * A slot is somewhere an add-on ADDS. It is never somewhere this plugin withholds.
  * Every feature this plugin advertises works with all three slots empty: the
- * search runs, results render, an order opens. If a slot's emptiness ever
- * switched a feature off, that would be crippleware, which the WordPress.org
- * submission standard forbids and which the house already carries a rejection
- * over. The direction is the whole point - Lite never asks whether a paid tier
- * is present; Pro adds, and if nothing adds, the feature is simply absent
- * because nothing added it.
+ * search runs, results render, an order opens. The direction is the whole
+ * point: this plugin never asks whether an add-on is present, so no feature of
+ * its own can depend on one.
  *
  * For the same reason this class does NOT expose ui-core's Seam\Capabilities.
- * A `$caps->has( 'quick_edit' )` call is the free core asking "is the paid tier
- * here?" - Mode::isPro() wearing a different shirt, the exact shape a reviewer
- * greps for. The class ships in vendor/ because the package ships whole; it is
- * not called from here. Reopening that decision means editing
- * docs/faz-1/01-seam-contract-decision.md, not quietly adding an accessor.
+ * The class ships in vendor/ because the package ships whole; it is not called
+ * from here. Decision record: docs/faz-1/01-seam-contract-decision.md.
  *
  * WHY DECLARE UP FRONT
  *
  * SlotRegistry rejects a fill for a slot nobody declared. That turns a typo in
  * an add-on into an exception during development instead of silence on a
- * paying customer's site - an extension point is precisely where a mistake
+ * live shop - an extension point is precisely where a mistake
  * costs the most to notice late.
  *
  * WHY THE HOOK NAMES HAVE NO INFIX
@@ -65,7 +59,7 @@ final class Seam {
 	private static $registry = null;
 
 	/**
-	 * The registry Lite declares into and Pro fills.
+	 * The registry this plugin declares into and add-ons fill.
 	 *
 	 * 🔴 THE SLOTS ARE DECLARED HERE, NOT ON A HOOK, AND THAT IS THE FIX FOR A
 	 * REAL DEFECT.
@@ -75,13 +69,13 @@ final class Seam {
 	 * independent audit showed the claim was false and the code below is what
 	 * replaced it. WordPress sorts active_plugins on activation
 	 * (wp-admin/includes/plugin.php, sort($current)), and
-	 * "mhm-order-finder-pro/..." sorts BEFORE "mhm-order-finder/..." because
-	 * "-" is 0x2D and "/" is 0x2F. The Pro file is therefore included first,
+	 * "mhm-order-finder-extra/..." sorts BEFORE "mhm-order-finder/..." because
+	 * "-" is 0x2D and "/" is 0x2F. Such an add-on is therefore included first,
 	 * registers its plugins_loaded callback first, and at equal priority
-	 * WordPress calls it first. A Pro filling at priority 0 met a registry that
-	 * had not opened: InvalidArgumentException, white screen, on a paying
-	 * customer's site. A Pro that guarded with is_declared() would have gone
-	 * silently dead instead - the failure this seam exists to prevent.
+	 * WordPress calls it first. Filling at priority 0 it met a registry that
+	 * had not opened: InvalidArgumentException, white screen. Guarded with
+	 * is_declared() it would have gone silently dead instead - the failure this
+	 * seam exists to prevent.
 	 *
 	 * No priority number fixes that, because any number can be tied. Declaring
 	 * on first use does: whoever asks first gets an open registry, and hook
@@ -92,9 +86,9 @@ final class Seam {
 	public static function registry(): SlotRegistry {
 		if ( null === self::$registry ) {
 			/*
-			 * A Pro add-on that does NOT bundle ui-core gets SlotRegistry only
+			 * An add-on that does NOT bundle ui-core gets SlotRegistry only
 			 * once THIS plugin's register.php has run. Plugin files sort with
-			 * "mhm-order-finder-pro/" before "mhm-order-finder/", so at
+			 * "mhm-order-finder-extra/" before "mhm-order-finder/", so at
 			 * plugins_loaded priority 0 that has not happened yet, and the
 			 * `new` below would fatal with "Class not found" - a message that
 			 * says nothing about what to do.
@@ -141,11 +135,11 @@ final class Seam {
 	 * predictable state from early in the request whether or not anything
 	 * touches it, which makes a debugging session read the same way every time.
 	 *
-	 * 🔴 A NOTE FOR THE PRO AUTHOR: fill at plugins_loaded priority >= 1, not
+	 * 🔴 A NOTE FOR THE ADD-ON AUTHOR: fill at plugins_loaded priority >= 1, not
 	 * 0. Declaration order is handled, but ui-core itself boots at priority 0,
-	 * and if the Pro add-on does not bundle its own copy of the package then
+	 * and if the add-on does not bundle its own copy of the package then
 	 * SlotRegistry is only loaded once THIS plugin's register.php has run. At
-	 * priority 0, with the Pro file loaded first, that has not happened yet.
+	 * priority 0, with the add-on loaded first, that has not happened yet.
 	 *
 	 * @return void
 	 */

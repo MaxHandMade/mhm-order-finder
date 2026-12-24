@@ -357,6 +357,37 @@ final class BackfillTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * One statement over 100,000 markers took 28 seconds, and every order saved
+	 * meanwhile waited for it (measured 2026-12-24).
+	 *
+	 * Turns red if: the markers go out in one piece, or a reset that is only
+	 * half done counts as a complete index.
+	 */
+	public function test_a_large_reset_is_split_over_requests(): void {
+		$order = new WC_Order();
+		$order->set_billing_phone( '0532 123 45 67' );
+		$order->save();
+
+		global $wpdb;
+		$hpos = ( new OrderRepository() )->uses_hpos();
+		list( $table, $column ) = $hpos ? array( $wpdb->prefix . 'wc_orders_meta', 'order_id' ) : array( $wpdb->postmeta, 'post_id' );
+		$row  = $wpdb->prepare( '(%d, %s, %s)', $order->get_id(), ShadowIndex::META_VERSION, ShadowIndex::INDEX_VERSION );
+		$wpdb->query( "INSERT INTO {$table} ({$column}, meta_key, meta_value) VALUES " . implode( ',', array_fill( 0, Backfill::REOPEN_BATCH, $row ) ) );
+
+		update_option( Backfill::OPTION_STORAGE, $hpos ? 'legacy' : 'hpos' );
+
+		self::assertFalse( Backfill::continue_storage_switch( 0.0 ) );
+		self::assertSame( '1', $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$table} WHERE meta_key = %s", ShadowIndex::META_VERSION ) ) );
+		self::assertFalse( Backfill::is_complete(), 'Half a reset passes for a complete index.' );
+		self::assertNotFalse( wp_next_scheduled( Backfill::CRON_HOOK ) );
+
+		Backfill::handle_cron();
+
+		self::assertSame( $hpos ? 'hpos' : 'legacy', get_option( Backfill::OPTION_STORAGE ) );
+		self::assertTrue( Backfill::is_complete() );
+	}
+
+	/**
 	 * Turns red if: the storage record is compared wrongly and every admin page
 	 * throws the index away.
 	 */

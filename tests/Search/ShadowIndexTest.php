@@ -441,6 +441,62 @@ final class ShadowIndexTest extends WP_UnitTestCase {
 		return array_map( static fn( MatchedOrder $row ): int => $row->order_id(), ( new SearchService() )->search( $term )['rows'] );
 	}
 
+	/**
+	 * Two writers that index the same order at once each insert their own row.
+	 *
+	 * Turns red if: the extra row is left there. The read-back then rejects the
+	 * order on every run, and the indexing notice never goes away.
+	 */
+	public function test_a_doubled_shadow_row_heals(): void {
+		$order = new WC_Order();
+		$order->set_billing_phone( '0532 123 45 67' );
+		$order->save();
+
+		global $wpdb;
+		$hpos = OrderUtil::custom_orders_table_usage_is_enabled();
+		list( $table, $column ) = $hpos ? array( $wpdb->prefix . 'wc_orders_meta', 'order_id' ) : array( $wpdb->postmeta, 'post_id' );
+
+		$wpdb->query( $wpdb->prepare( "INSERT INTO {$table} ({$column}, meta_key, meta_value) SELECT {$column}, meta_key, meta_value FROM {$table} WHERE {$column} = %d AND meta_key = %s", $order->get_id(), ShadowIndex::META_PHONE ) );
+		$wpdb->delete( $table, array( $column => $order->get_id(), 'meta_key' => ShadowIndex::META_VERSION ) );
+		wp_cache_flush();
+		Backfill::reset_progress();
+		self::assertSame( 1, Backfill::pending_count() );
+
+		self::assertSame( 1, Backfill::run_batch( 10 ) );
+		self::assertSame( 0, Backfill::pending_count() );
+		self::assertCount( 1, wc_get_order( $order->get_id() )->get_meta( ShadowIndex::META_PHONE, false ) );
+	}
+
+	/**
+	 * The search copy is written inside the order's own save, also at checkout.
+	 *
+	 * Turns red if: an error while writing it reaches the save, stops the
+	 * indexing run, or leaves the old copy marked as current.
+	 */
+	public function test_an_error_in_the_index_never_stops_an_order(): void {
+		$order = new WC_Order();
+		$order->set_billing_phone( '0532 123 45 67' );
+		$order->save();
+
+		$break = static function (): string {
+			throw new \RuntimeException( 'broken by the test' );
+		};
+		add_filter( 'woocommerce_countries_base_country', $break );
+
+		try {
+			$order->set_billing_phone( '0533 999 88 77' );
+			$id = $order->save();
+			self::assertSame( 0, Backfill::run_batch( 10 ) );
+		} finally {
+			remove_filter( 'woocommerce_countries_base_country', $break );
+		}
+
+		self::assertSame( $order->get_id(), $id );
+		self::assertSame( 1, Backfill::pending_count() );
+		self::assertSame( 1, Backfill::run_batch( 10 ) );
+		self::assertSame( array( $id ), self::found( '0533 999 88 77' ) );
+	}
+
 	public function test_uninstall_removes_shadow_meta_and_preserves_customer_data(): void {
 		$order = new WC_Order();
 		$order->set_billing_phone( '0532 123 45 67' );

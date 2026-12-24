@@ -1,6 +1,7 @@
 import { __, _n, sprintf } from '@wordpress/i18n';
 import StatusBadge from '../vendor/mhm/ui-core/src-react/components/StatusBadge';
 import formatCount from './formatCount';
+import OrderLink from './OrderLink';
 import { fieldLabel, statusToTone } from './statusTone';
 
 const TRACKING_SHOWN = 2;
@@ -27,6 +28,7 @@ function MaskedTracking( { numbers, term } ) {
 		<>
 			{ shown.map( ( number, index ) => (
 				<div key={ index }>
+					<small>{ fieldLabel( 'tracking' ) }</small>{ ' ' }
 					<span dir="ltr">{ number }</span>
 				</div>
 			) ) }
@@ -168,12 +170,10 @@ export default function OrderResultsTable( { rows, term, busy, onOpenDetail } ) 
 										{ __( 'Details', 'mhm-order-finder' ) }
 									</button>
 									{ row.edit_url && (
-										<a
+										<OrderLink
 											className="button button-link button-small"
 											href={ row.edit_url }
-										>
-											{ __( 'Edit in WooCommerce', 'mhm-order-finder' ) }
-										</a>
+										/>
 									) }
 								</div>
 							</td>
