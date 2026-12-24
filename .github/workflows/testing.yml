@@ -110,6 +110,107 @@ jobs:
 
       - run: composer run check:i18n
 
+  plugin-check:
+    name: plugin-check (the release archive under WordPress.org's tool)
+    runs-on: ${{ vars.MHM_RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 15
+
+    services:
+      db:
+        # Empty on our own runner: the "Start the database" step does it there.
+        image: ${{ !vars.MHM_RUNNER && 'mariadb:10.11' || '' }}
+        env:
+          MYSQL_ROOT_PASSWORD: root
+          MYSQL_DATABASE: pcp
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mariadb-admin ping -h localhost -uroot -proot"
+          --health-interval=5s
+          --health-timeout=3s
+          --health-retries=20
+
+    env:
+      # Jobs on our own runner run as root; WP-CLI refuses that without this.
+      WP_CLI_ALLOW_ROOT: '1'
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: shivammathur/setup-php@v2
+        if: ${{ runner.environment != 'self-hosted' }}
+        with:
+          php-version: '8.3'
+          coverage: none
+          tools: composer, wp-cli:3.0.1
+          extensions: mysqli, zip
+
+      # setup-php stalls on our own runner; its image ships PHP 8.1-8.5 and Composer.
+      - name: Select the preinstalled PHP (self-hosted runner)
+        if: ${{ runner.environment == 'self-hosted' }}
+        run: |
+          update-alternatives --set php "/usr/bin/php8.3"
+          php -r 'exit(PHP_MAJOR_VERSION . "." . PHP_MINOR_VERSION === "8.3" ? 0 : 1);'
+          composer --version
+
+      - name: Install the pinned WP-CLI (self-hosted runner)
+        if: ${{ runner.environment == 'self-hosted' }}
+        run: |
+          curl -fsSL -o /usr/local/bin/wp https://github.com/wp-cli/wp-cli/releases/download/v3.0.1/wp-cli-3.0.1.phar
+          chmod +x /usr/local/bin/wp
+          wp --version | grep -F "3.0.1"
+
+      # Same reasons as in the phpunit job: no `services:` in a containerised
+      # runner, and `--internal` keeps the runner's default route.
+      - name: Start the database (self-hosted runner)
+        if: ${{ runner.environment == 'self-hosted' }}
+        run: |
+          NAME="mhm-ci-pcp-${{ github.run_id }}-${{ github.run_attempt }}"
+          echo "MHM_CI_DB=$NAME" >> "$GITHUB_ENV"
+          echo "MHM_DB_HOST=$NAME" >> "$GITHUB_ENV"
+          docker network create --internal "$NAME" >/dev/null
+          docker run -d --name "$NAME" --network "$NAME" --memory 1g -e MYSQL_ROOT_PASSWORD=root -e MYSQL_DATABASE=pcp \
+            --tmpfs /var/lib/mysql:rw mariadb:10.11 --skip-log-bin --performance-schema=OFF >/dev/null
+          docker network connect "$NAME" "$(hostname)"
+          # TCP ping: the image's init server answers a socket ping, then restarts.
+          for i in $(seq 1 90); do
+            docker exec "$NAME" mariadb-admin ping -h127.0.0.1 -P3306 -uroot -proot --silent 2>/dev/null && exit 0
+            sleep 2
+          done
+          docker logs --tail 30 "$NAME" >&2
+          echo "The database did not come up" >&2; exit 1
+
+      - name: Install dependencies
+        run: composer install --no-interaction --no-progress --prefer-dist
+
+      # Plugin Check is pinned like every other dependency here. WordPress.org
+      # runs the newest one, so look at the version again before a submission.
+      #
+      # No admin password is passed: WP-CLI makes one up and nobody signs in.
+      - name: Install a throwaway WordPress with Plugin Check
+        run: |
+          set -euo pipefail
+          # /tmp survives between jobs on our own runner.
+          rm -rf /tmp/pcp
+          wp core download --path=/tmp/pcp
+          cd /tmp/pcp
+          wp config create --dbname=pcp --dbuser=root --dbpass=root --dbhost="${MHM_DB_HOST:-127.0.0.1}:3306" --skip-check
+          wp core install --url=http://plugin-check.test --title=pcp --admin_user=ci --admin_email=ci@example.test --skip-email > /dev/null
+          wp plugin install plugin-check --version=2.2.0 --activate
+
+      - name: Announce what this gate checks
+        run: echo "Gate:plugin-check - the release archive, and the dependency inside it, have no error and no warning."
+
+      - run: composer run check:plugin-check -- --wp=/tmp/pcp
+
+      - name: Stop the database (self-hosted runner)
+        if: ${{ always() && runner.environment == 'self-hosted' }}
+        run: |
+          [ -n "${MHM_CI_DB:-}" ] || exit 0
+          docker network disconnect "$MHM_CI_DB" "$(hostname)" >/dev/null 2>&1 || true
+          docker rm -f "$MHM_CI_DB" >/dev/null 2>&1 || true
+          docker network rm "$MHM_CI_DB" >/dev/null 2>&1 || true
+
   admin-ui:
     name: admin-ui (Jest + committed bundle)
     runs-on: ubuntu-latest

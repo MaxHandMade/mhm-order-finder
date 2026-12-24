@@ -43,6 +43,13 @@ composer run test        # PHPUnit
 composer run gates       # all of the above, in CI order
 ```
 
+One gate is not part of `gates`, because it needs a throwaway WordPress with
+the Plugin Check plugin active. It builds the ZIP, or checks the one you give:
+
+```bash
+composer run check:plugin-check -- --wp=/path/to/wordpress [--zip=/path/to/archive.zip]
+```
+
 The PHPUnit suite needs the WordPress test library:
 
 ```bash

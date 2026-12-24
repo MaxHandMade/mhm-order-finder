@@ -188,32 +188,25 @@ final class OrderRepository {
 			return array();
 		}
 
+		$in = implode( ',', array_fill( 0, count( $statuses ), '%s' ) );
+
 		if ( $this->uses_hpos() ) {
-			$sql_from = "{$wpdb->prefix}wc_orders o INNER JOIN {$wpdb->prefix}wc_orders_meta m ON m.order_id = o.id AND m.meta_key = %s";
-			$id_col   = 'o.id';
-			$date_col = 'o.date_created_gmt';
-			$where    = "o.type = 'shop_order' AND o.status IN (%STATUSES%)";
+			$sql = "SELECT DISTINCT o.id AS order_id, o.date_created_gmt AS created_gmt FROM {$wpdb->prefix}wc_orders o INNER JOIN {$wpdb->prefix}wc_orders_meta m ON m.order_id = o.id AND m.meta_key = %s WHERE o.type = 'shop_order' AND o.status IN ({$in})";
 		} else {
-			$sql_from = "{$wpdb->posts} o INNER JOIN {$wpdb->postmeta} m ON m.post_id = o.ID AND m.meta_key = %s";
-			$id_col   = 'o.ID';
-			$date_col = 'o.post_date_gmt';
-			$where    = "o.post_type = 'shop_order' AND o.post_status IN (%STATUSES%)";
+			$sql = "SELECT DISTINCT o.id AS order_id, o.post_date_gmt AS created_gmt FROM {$wpdb->posts} o INNER JOIN {$wpdb->postmeta} m ON m.post_id = o.id AND m.meta_key = %s WHERE o.post_type = 'shop_order' AND o.post_status IN ({$in})";
 		}
 
-		$where = str_replace( '%STATUSES%', implode( ',', array_fill( 0, count( $statuses ), '%s' ) ), $where );
-		$bin   = 'CONVERT(m.meta_value USING utf8mb4) COLLATE utf8mb4_bin';
-
 		if ( $partial ) {
-			$match = "{$bin} LIKE CONVERT(%s USING utf8mb4) COLLATE utf8mb4_bin";
-			$args  = array( '%' . $wpdb->esc_like( $values[0] ) . '%' );
+			$sql  = "{$sql} AND CONVERT(m.meta_value USING utf8mb4) COLLATE utf8mb4_bin LIKE CONVERT(%s USING utf8mb4) COLLATE utf8mb4_bin";
+			$args = array( '%' . $wpdb->esc_like( $values[0] ) . '%' );
 		} else {
 			$raw    = implode( ',', array_fill( 0, count( $values ), '%s' ) );
 			$binary = implode( ',', array_fill( 0, count( $values ), 'CONVERT(%s USING utf8mb4) COLLATE utf8mb4_bin' ) );
-			$match  = "m.meta_value IN ({$raw}) AND {$bin} IN ({$binary})";
+			$sql    = "{$sql} AND m.meta_value IN ({$raw}) AND CONVERT(m.meta_value USING utf8mb4) COLLATE utf8mb4_bin IN ({$binary})";
 			$args   = array_merge( $values, $values );
 		}
 
-		$sql = "SELECT DISTINCT {$id_col} AS order_id, {$date_col} AS created_gmt FROM {$sql_from} WHERE {$where} AND {$match} ORDER BY {$date_col} DESC, {$id_col} DESC LIMIT %d";
+		$sql = "{$sql} ORDER BY created_gmt DESC, o.id DESC LIMIT %d";
 
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Storage-aware shadow meta search; results depend on live order data.
 		$rows = $wpdb->get_results(
@@ -242,13 +235,11 @@ final class OrderRepository {
 		}
 
 		if ( $this->uses_hpos() ) {
-			$orders = $wpdb->prefix . 'wc_orders';
-
 			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Single-query timestamp hydration for email candidates on HPOS.
 			$rows = $wpdb->get_results(
 				$wpdb->prepare(
-					// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare -- Table name from $wpdb->prefix and %d placeholders built from count($ids).
-					"SELECT id AS order_id, date_created_gmt AS created_gmt FROM {$orders} WHERE id IN ({$placeholders}) AND type = 'shop_order' AND status IN ({$status_list}) ORDER BY date_created_gmt DESC, id DESC",
+					// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare -- Placeholder lists built from count() only.
+					"SELECT id AS order_id, date_created_gmt AS created_gmt FROM {$wpdb->prefix}wc_orders WHERE id IN ({$placeholders}) AND type = 'shop_order' AND status IN ({$status_list}) ORDER BY date_created_gmt DESC, id DESC",
 					array_merge( $ids, $statuses )
 				)
 			);
@@ -256,7 +247,7 @@ final class OrderRepository {
 			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Single-query timestamp hydration for email candidates on legacy posts table.
 			$rows = $wpdb->get_results(
 				$wpdb->prepare(
-					// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare -- %d placeholders built from count($ids).
+					// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare -- Placeholder lists built from count() only.
 					"SELECT ID AS order_id, post_date_gmt AS created_gmt FROM {$wpdb->posts} WHERE ID IN ({$placeholders}) AND post_type = 'shop_order' AND post_status IN ({$status_list}) ORDER BY post_date_gmt DESC, ID DESC",
 					array_merge( $ids, $statuses )
 				)
